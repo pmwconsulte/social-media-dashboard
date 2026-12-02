@@ -95,5 +95,6 @@ jobs:
           tests/test_organization_preflight.py
           tests/test_organization_postgres.py
           tests/test_organization_access_postgres.py
+          tests/test_rbac_fail_closed.py
           test_social_identity.py
           tests/test_social_identity_policy.py
