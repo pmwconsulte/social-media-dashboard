@@ -11,10 +11,7 @@ import secrets
 
 ROLE_PERMISSIONS = {
     "platform_admin": frozenset({
-        "workspace.read", "workspace.manage", "users.read", "users.manage",
-        "billing.read", "billing.manage", "accounts.read", "accounts.manage",
-        "analytics.read", "reports.read", "messaging.read", "messaging.reply",
-        "publishing.read", "publishing.create", "integrations.manage", "security.audit",
+        "platform.health.read", "platform.config.manage", "platform.audit",
     }),
     "owner": frozenset({
         "workspace.read", "workspace.manage", "users.read", "users.manage",
