@@ -64,7 +64,7 @@ def client(monkeypatch):
             self.query = query
             self.params = params
         def fetchone(self):
-            return ("workspace-test-id",)
+            return ("owner", "workspace-test-id", True, "workspace-test", "test-password-hash")
 
     class AdminWorkspaceConnection:
         def cursor(self):
@@ -90,11 +90,11 @@ def login(client):
     with client.session_transaction() as sess:
         sess["authenticated"] = True
         sess["username"] = "test-admin"
-        sess["user_id"] = None
+        sess["user_id"] = "user-test-id"
         sess["workspace_id"] = "workspace-test-id"
         sess["workspace_slug"] = "workspace-test"
-        sess["role"] = "platform_admin"
-        sess["credential_fingerprint"] = credential_fingerprint("admin-hash-test", "test-only-secret")
+        sess["role"] = "owner"
+        sess["credential_fingerprint"] = credential_fingerprint("test-password-hash", "test-only-secret")
 
 
 def api_response(payload, status=200):
