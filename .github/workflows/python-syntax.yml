@@ -99,5 +99,6 @@ jobs:
           tests/test_rbac_fail_closed.py
           tests/test_platform_admin_isolation.py
           tests/test_authorization_policy.py
+          tests/test_authorization_context.py
           test_social_identity.py
           tests/test_social_identity_policy.py
