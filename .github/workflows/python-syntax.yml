@@ -93,5 +93,6 @@ jobs:
           tests/test_organization_membership_migration.py
           tests/test_organization_migration.py
           tests/test_organization_preflight.py
+          tests/test_organization_postgres.py
           test_social_identity.py
           tests/test_social_identity_policy.py
