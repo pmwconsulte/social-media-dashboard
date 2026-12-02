@@ -35,8 +35,9 @@ class RolePermissionTests(unittest.TestCase):
         self.assertTrue(has_permission("owner", "billing.manage"))
         self.assertTrue(has_permission("owner", "integrations.manage"))
 
-    def test_platform_admin_has_explicit_audit_permission(self):
-        self.assertTrue(has_permission("platform_admin", "security.audit"))
+    def test_platform_admin_has_explicit_platform_audit_permission(self):
+        self.assertTrue(has_permission("platform_admin", "platform.audit"))
+        self.assertFalse(has_permission("platform_admin", "security.audit"))
 
     def test_csrf_token_is_stable_for_session(self):
         session = {}
