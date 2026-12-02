@@ -46,6 +46,9 @@ def organization_schema():
                 f"{database_name!r}; expected {EXPECTED_DATABASE!r}"
             )
 
+        # The SELECT above opened an implicit transaction. End it before
+        # changing connection-level autocommit mode in psycopg2.
+        conn.rollback()
         conn.autocommit = True
         with conn.cursor() as cur:
             # Minimal representation of the existing application tables.
