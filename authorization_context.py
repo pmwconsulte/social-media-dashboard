@@ -88,6 +88,12 @@ def resolve_authorization_context(
     if principal_type != "tenant" or not user_id:
         return None
 
+    # A tenant principal must never carry a platform-role claim. Reject the
+    # mixed identity before touching tenant data, rather than silently ignoring
+    # a platform privilege claim supplied with the wrong principal type.
+    if platform_role is not None:
+        return None
+
     try:
         with conn.cursor() as cur:
             if organization_id is not None and workspace_id is None:
