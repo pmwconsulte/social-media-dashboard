@@ -81,12 +81,6 @@ def organization_schema():
             )
             # Keep the sentinel workspace unassigned if this dedicated test DB
             # is reused after a previous local test run.
-            if cur.execute(
-                "SELECT 1 FROM information_schema.columns "
-                "WHERE table_schema = 'public' AND table_name = 'workspaces' "
-                "AND column_name = 'organization_id'"
-            ) is None:
-                pass
             cur.execute(
                 """
                 DO $$
@@ -370,9 +364,13 @@ def test_organization_role_key_and_permission_duplicates_are_rejected(db):
     org_id = create_organization(db, "role-constraints")
     role_id = create_role(db, org_id, "auditor")
 
+    with db.cursor() as cur:
+        cur.execute("SAVEPOINT duplicate_role_check")
     with pytest.raises(psycopg2.IntegrityError):
         create_role(db, org_id, "auditor")
-    db.rollback()
+    with db.cursor() as cur:
+        cur.execute("ROLLBACK TO SAVEPOINT duplicate_role_check")
+        cur.execute("RELEASE SAVEPOINT duplicate_role_check")
 
     with db.cursor() as cur:
         cur.execute(
