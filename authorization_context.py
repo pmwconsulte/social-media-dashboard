@@ -161,7 +161,6 @@ def resolve_authorization_context(
                     AND wm.workspace_id = w.id
                     AND wm.organization_id = w.organization_id
                    WHERE u.id = %s
-                     AND w.id = %s
                      AND w.organization_id IS NOT NULL
                      AND (%s IS NULL OR w.organization_id = %s)
                      AND COALESCE(u.is_active, TRUE) = TRUE
