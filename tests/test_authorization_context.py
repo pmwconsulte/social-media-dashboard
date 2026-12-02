@@ -72,9 +72,11 @@ class AuthorizationContextResolverTests(unittest.TestCase):
         self.assertIsNotNone(context)
         self.assertTrue(context.allows("analytics.read", "workspace"))
         self.assertFalse(context.allows("accounts.manage", "workspace"))
-        self.assertIn("workspace_id = %s", conn.cur.calls[0][0])
+        query, params = conn.cur.calls[0]
+        self.assertIn("ON w.id = %s", query)
+        self.assertEqual(query.count("%s"), 4)
         self.assertEqual(
-            conn.cur.calls[0][1],
+            params,
             ("workspace-1", "user-1", "org-1", "org-1"),
         )
 
@@ -129,6 +131,89 @@ class AuthorizationContextResolverTests(unittest.TestCase):
                 principal_type="tenant", authenticated=True,
                 user_id="user-1", workspace_id="workspace-1",
             )
+
+
+    def test_workspace_query_without_organization_filter_has_matching_parameters(self):
+        conn = FakeConnection((
+            "user-1", "workspace-1", "org-1", True, "member",
+            ["workspace.list"], True, "viewer",
+        ))
+        context = resolve_authorization_context(
+            conn, principal_type="tenant", authenticated=True,
+            user_id="user-1", workspace_id="workspace-1",
+        )
+        self.assertIsNotNone(context)
+        query, params = conn.cur.calls[0]
+        self.assertEqual(query.count("%s"), len(params))
+        self.assertEqual(params, ("workspace-1", "user-1", None, None))
+
+    def test_workspace_membership_without_organization_visibility_is_denied(self):
+        conn = FakeConnection((
+            "user-1", "workspace-1", "org-1", True, "custom_role",
+            ["organization.read"], True, "owner",
+        ))
+        context = resolve_authorization_context(
+            conn, principal_type="tenant", authenticated=True,
+            user_id="user-1", workspace_id="workspace-1",
+        )
+        self.assertFalse(context.allows("accounts.manage", "workspace"))
+
+    def test_workspace_membership_with_inactive_organization_is_denied(self):
+        conn = FakeConnection((
+            "user-1", "workspace-1", "org-1", False, "owner",
+            ["workspace.list"], True, "owner",
+        ))
+        context = resolve_authorization_context(
+            conn, principal_type="tenant", authenticated=True,
+            user_id="user-1", workspace_id="workspace-1",
+        )
+        self.assertFalse(context.allows("accounts.manage", "workspace"))
+
+    def test_workspace_membership_with_inactive_workspace_is_denied(self):
+        conn = FakeConnection((
+            "user-1", "workspace-1", "org-1", True, "owner",
+            ["workspace.list"], False, "owner",
+        ))
+        context = resolve_authorization_context(
+            conn, principal_type="tenant", authenticated=True,
+            user_id="user-1", workspace_id="workspace-1",
+        )
+        self.assertFalse(context.allows("accounts.manage", "workspace"))
+
+    def test_workspace_organization_mismatch_returns_no_context(self):
+        conn = FakeConnection(None)
+        context = resolve_authorization_context(
+            conn, principal_type="tenant", authenticated=True,
+            user_id="user-1", workspace_id="workspace-1",
+            organization_id="different-org",
+        )
+        self.assertIsNone(context)
+        self.assertEqual(
+            conn.cur.calls[0][1],
+            ("workspace-1", "user-1", "different-org", "different-org"),
+        )
+
+    def test_non_platform_role_cannot_create_platform_context(self):
+        conn = FakeConnection()
+        for role in ("owner", "admin", "member", None, ""):
+            with self.subTest(role=role):
+                self.assertIsNone(resolve_authorization_context(
+                    conn, principal_type="platform", authenticated=True,
+                    platform_role=role,
+                ))
+        self.assertEqual(conn.cur.calls, [])
+
+    def test_unknown_principal_and_missing_workspace_do_not_query_database(self):
+        conn = FakeConnection()
+        self.assertIsNone(resolve_authorization_context(
+            conn, principal_type="service", authenticated=True,
+            user_id="user-1", workspace_id="workspace-1",
+        ))
+        self.assertIsNone(resolve_authorization_context(
+            conn, principal_type="tenant", authenticated=True,
+            user_id="user-1",
+        ))
+        self.assertEqual(conn.cur.calls, [])
 
 
 if __name__ == "__main__":
