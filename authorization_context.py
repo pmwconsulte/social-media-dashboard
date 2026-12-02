@@ -147,7 +147,7 @@ def resolve_authorization_context(
                           wm.role_key
                    FROM users u
                    JOIN workspaces w
-                     ON w.id = u.workspace_id
+                     ON w.id = %s
                    LEFT JOIN organization_memberships om
                      ON om.user_id = u.id
                     AND om.organization_id = w.organization_id
@@ -163,11 +163,12 @@ def resolve_authorization_context(
                    WHERE u.id = %s
                      AND w.id = %s
                      AND w.organization_id IS NOT NULL
+                     AND (%s IS NULL OR w.organization_id = %s)
                      AND COALESCE(u.is_active, TRUE) = TRUE
                    GROUP BY u.id, w.id, w.organization_id, om.is_active,
                             org_role.role_key, wm.is_active, wm.role_key
                    LIMIT 1""",
-                (str(user_id), str(workspace_id)),
+                (str(workspace_id), str(user_id), str(organization_id) if organization_id is not None else None, str(organization_id) if organization_id is not None else None),
             )
             row = cur.fetchone()
 
