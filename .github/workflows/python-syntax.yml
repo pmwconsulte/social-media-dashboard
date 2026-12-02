@@ -1,6 +1,7 @@
 name: Python validation and tests
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
   push:
@@ -8,6 +9,7 @@ on:
       - feature/instagram-direct-reply
       - feature/instagram-direct-inbox-phase1
       - feature/whatsapp-analytics-status-foundation
+      - feature/multi-organization-foundation
 
 jobs:
   syntax:
@@ -62,5 +64,9 @@ jobs:
           test_facebook_posts.py
           tests/test_security_rbac.py
           tests/test_whatsapp_tenant.py
+          tests/test_organization_access.py
+          tests/test_organization_membership_migration.py
+          tests/test_organization_migration.py
+          tests/test_organization_preflight.py
           test_social_identity.py
           tests/test_social_identity_policy.py
