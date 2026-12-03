@@ -14,16 +14,12 @@ PLATFORM_PERMISSIONS = frozenset({
 })
 
 
-def _workspace_permission_allows(role, permission, custom_permissions=None):
-    """Resolve built-in workspace roles or explicitly loaded custom permissions."""
+def _workspace_permission_allows(role, permission):
+    """Resolve permissions only from the five fixed workspace roles."""
     normalized = str(role or "").strip().lower()
-    if normalized == "platform_admin":
+    if normalized not in {"owner", "admin", "editor", "analyst", "viewer"}:
         return False
-    if normalized in ROLE_PERMISSIONS:
-        return has_permission(normalized, permission)
-    if not isinstance(custom_permissions, (set, frozenset, tuple, list)):
-        return False
-    return permission in custom_permissions
+    return has_permission(normalized, permission)
 
 
 def authorize_permission(
@@ -90,6 +86,6 @@ def authorize_permission(
     ):
         return False
 
-    return _workspace_permission_allows(
-        workspace_role, permission, custom_permissions=workspace_permissions
-    )
+    # workspace_permissions is retained as an ignored compatibility argument.
+    # No caller-supplied permission set may grant workspace access.
+    return _workspace_permission_allows(workspace_role, permission)
