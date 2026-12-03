@@ -132,7 +132,7 @@ class DashRequestAuthorizationTests(unittest.TestCase):
                 "workspace_slug": "workspace",
                 "username": "environment-admin",
             })
-            with patch.object(auth, "refresh_session_identity", return_value=True), \\
+            with patch.object(auth, "refresh_session_identity", return_value=True), \
                  patch.object(auth, "resolve_authorization_context", return_value=self.context) as resolver:
                 response = auth.authorize_dash_request(self.dash_app)
         self.assertIsNone(response)
