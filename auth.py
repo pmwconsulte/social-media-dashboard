@@ -30,6 +30,10 @@ from social_identity import (
     SocialIdentityConflict,
 )
 from social_account_policy import has_social_account_slot
+from authorization_context import (
+    AuthorizationResolutionError,
+    resolve_authorization_context,
+)
 
 
 def _linked_instagram_for_facebook(cur, facebook_account_id):
@@ -1337,7 +1341,122 @@ ACCOUNT_PAGE = """<!doctype html><html lang="pt"><head><meta charset="utf-8"><me
 <div style="background:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:18px;margin:16px 0"><h3 style="margin-top:0">📷 Instagram</h3><p class="muted">O cliente será redirecionado para o Instagram, fará login e autorizará o acesso. O token é armazenado cifrado no servidor.</p><a class="btn" href="/oauth/instagram">📷 Conectar Instagram</a></div>
 {% if social_accounts %}<table><thead><tr><th>Plataforma</th><th>Conta</th><th>Estado</th><th>Ação</th></tr></thead><tbody>{% for item in social_accounts %}<tr><td>{{ item.platform }}</td><td>{{ item.display_name or item.username }}</td><td>{{ "🟢 Conectada" if item.connection_status == "connected" and item.is_active else ("🟡 Ativa / Pendente" if item.is_active else "⚪ Desativada") }}</td><td>{% if item.connection_status == "linked" %}<span class="muted">Associada via Facebook</span>{% else %}<form method="post" action="/social-accounts/{{ item.id }}/toggle"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="{{ 'danger' if item.is_active else '' }}">{{ "Desativar" if item.is_active else "Ativar" }}</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table>{% else %}<p class="muted">Ainda não existem contas sociais conectadas neste workspace.</p>{% endif %}</div></div></body></html>"""
 
-def setup_auth(server: Flask):
+_DASH_CALLBACK_PERMISSIONS = {
+    # This callback returns analytics and executive-report content.
+    "atualizar": ("analytics.read", "reports.read"),
+    "descarregar_relatorio_pdf": ("reports.read",),
+}
+
+
+def _dash_callback_name(dash_app, payload):
+    """Resolve a callback only through Dash's server-side callback registry."""
+    if dash_app is None or not isinstance(payload, dict):
+        return None
+    output = payload.get("output")
+    if not isinstance(output, str) or not output:
+        return None
+    callback_entry = dash_app.callback_map.get(output)
+    if not isinstance(callback_entry, dict):
+        return None
+    callback = callback_entry.get("callback")
+    if not callable(callback):
+        return None
+    # Dash wraps registered callbacks; functools.wraps preserves the original name.
+    while getattr(callback, "__wrapped__", None) is not None:
+        callback = callback.__wrapped__
+    return getattr(callback, "__name__", None)
+
+
+def authorize_dash_request(dash_app):
+    """Apply one fail-closed authorization decision to private Dash endpoints.
+
+    The callback identity is resolved from Dash's server-side callback_map;
+    request-supplied callback names or permissions are never trusted.
+    """
+    path = request.path
+    is_dash_private = path.startswith("/_dash-") and not path.startswith(
+        "/_dash-component-suites/"
+    )
+    if path != "/" and not is_dash_private:
+        return None
+
+    if not session.get("authenticated"):
+        if path == "/":
+            return redirect(url_for("login"))
+        return "Authentication required", 401
+
+    try:
+        if not refresh_session_identity(session):
+            if path == "/":
+                return redirect(url_for("login"))
+            return "Authentication required", 401
+    except Exception as erro:
+        session.clear()
+        print(f"[DASHBOARD IDENTITY CHECK] {type(erro).__name__}")
+        return "Authentication service temporarily unavailable", 503
+
+    if path in {"/", "/_dash-layout", "/_dash-dependencies"}:
+        required_permissions = ("analytics.read",)
+    elif path == "/_dash-update-component":
+        callback_name = _dash_callback_name(dash_app, request.get_json(silent=True))
+        required_permissions = _DASH_CALLBACK_PERMISSIONS.get(callback_name)
+        if required_permissions is None:
+            return "Dash callback is not authorized", 403
+    else:
+        # Private Dash endpoints must be explicitly classified.
+        return "Dash endpoint is not authorized", 403
+
+    user_id = session.get("user_id")
+    workspace_id = session.get("workspace_id")
+    if user_id:
+        principal_type = "tenant"
+        platform_role = None
+    elif session.get("role") == "platform_admin":
+        # refresh_session_identity has just validated the environment-admin session.
+        principal_type = "platform"
+        platform_role = "platform_admin"
+    else:
+        return "Authorization context is unavailable", 403
+
+    conn = None
+    try:
+        if principal_type == "platform":
+            context = resolve_authorization_context(
+                None,
+                principal_type="platform",
+                authenticated=True,
+                platform_role=platform_role,
+            )
+        else:
+            if not workspace_id:
+                return "Workspace authorization context is unavailable", 403
+            conn = get_connection()
+            context = resolve_authorization_context(
+                conn,
+                principal_type="tenant",
+                authenticated=True,
+                user_id=user_id,
+                workspace_id=workspace_id,
+            )
+    except AuthorizationResolutionError as erro:
+        print(f"[DASHBOARD AUTHORIZATION] {type(erro).__name__}")
+        return "Authorization service temporarily unavailable", 503
+    except Exception as erro:
+        print(f"[DASHBOARD AUTHORIZATION] {type(erro).__name__}")
+        return "Authorization service temporarily unavailable", 503
+    finally:
+        if conn is not None:
+            conn.close()
+
+    if context is None or not all(
+        context.allows(permission, scope="workspace")
+        for permission in required_permissions
+    ):
+        return "Forbidden", 403
+    return None
+
+
+def setup_auth(server: Flask, dash_app=None):
     """Configure secure session authentication for the Dash server."""
     register_facebook_posts_route(server, get_connection, _token_cipher)
     secret_key = os.getenv("SECRET_KEY")
@@ -1379,26 +1498,9 @@ def setup_auth(server: Flask):
         return None
 
     @server.before_request
-    def require_dashboard_login():
-        """Protect dashboard and callbacks; revalidate active tenant membership."""
-        path = request.path
-        is_dash_endpoint = path.startswith("/_dash-") and not path.startswith(
-            "/_dash-component-suites/"
-        )
-        if path == "/" or is_dash_endpoint:
-            if not session.get("authenticated"):
-                if path == "/":
-                    return redirect(url_for("login"))
-                return "Authentication required", 401
-            try:
-                if not refresh_session_identity(session):
-                    if path == "/":
-                        return redirect(url_for("login"))
-                    return "Authentication required", 401
-            except Exception as erro:
-                session.clear()
-                print(f"[DASHBOARD IDENTITY CHECK] {type(erro).__name__}")
-                return "Authentication service temporarily unavailable", 503
+    def enforce_cumulative_dash_authorization():
+        """Authorize every private Dash request against current database memberships."""
+        return authorize_dash_request(dash_app)
 
     @server.get("/health")
     def health():
