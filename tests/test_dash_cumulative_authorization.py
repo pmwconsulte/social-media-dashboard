@@ -15,13 +15,20 @@ class FakeConnection:
 
 
 class FakeContext:
-    def __init__(self, allowed=True):
+    def __init__(self, allowed=True, allowed_permissions=None):
         self.allowed = allowed
+        self.allowed_permissions = (
+            None if allowed_permissions is None else set(allowed_permissions)
+        )
         self.checked = []
 
     def allows(self, permission, scope):
         self.checked.append((permission, scope))
-        return self.allowed
+        if not self.allowed:
+            return False
+        if self.allowed_permissions is not None:
+            return permission in self.allowed_permissions
+        return True
 
 
 class DashRequestAuthorizationTests(unittest.TestCase):
@@ -90,6 +97,66 @@ class DashRequestAuthorizationTests(unittest.TestCase):
                 response = auth.authorize_dash_request(self.dash_app)
         self.assertIsNone(response)
         self.assertEqual(self.context.checked, [("reports.read", "workspace")])
+
+    def test_atualizar_requires_both_analytics_and_reports_permissions(self):
+        with self.server.test_request_context(
+            "/_dash-update-component",
+            method="POST",
+            json={"output": "graph.figure"},
+        ):
+            from flask import session
+            session.update({
+                "authenticated": True, "user_id": "user-1",
+                "workspace_id": "workspace-1", "workspace_slug": "workspace",
+            })
+            with patch.object(auth, "refresh_session_identity", return_value=True), \
+                 patch.object(auth, "get_connection", return_value=self.connection), \
+                 patch.object(auth, "resolve_authorization_context", return_value=self.context):
+                response = auth.authorize_dash_request(self.dash_app)
+
+        self.assertIsNone(response)
+        self.assertEqual(
+            self.context.checked,
+            [
+                ("analytics.read", "workspace"),
+                ("reports.read", "workspace"),
+            ],
+        )
+        self.assertTrue(self.connection.closed)
+
+    def test_atualizar_is_denied_when_either_required_permission_is_missing(self):
+        for missing_permission in ("analytics.read", "reports.read"):
+            with self.subTest(missing_permission=missing_permission):
+                self.context = FakeContext(
+                    allowed_permissions={
+                        "analytics.read", "reports.read"
+                    } - {missing_permission}
+                )
+                self.connection = FakeConnection()
+                with self.server.test_request_context(
+                    "/_dash-update-component",
+                    method="POST",
+                    json={"output": "graph.figure"},
+                ):
+                    from flask import session
+                    session.update({
+                        "authenticated": True, "user_id": "user-1",
+                        "workspace_id": "workspace-1", "workspace_slug": "workspace",
+                    })
+                    with patch.object(auth, "refresh_session_identity", return_value=True), \
+                         patch.object(auth, "get_connection", return_value=self.connection), \
+                         patch.object(auth, "resolve_authorization_context", return_value=self.context):
+                        response = auth.authorize_dash_request(self.dash_app)
+
+                self.assertEqual(response[1], 403)
+                self.assertEqual(
+                    self.context.checked,
+                    [
+                        ("analytics.read", "workspace"),
+                        ("reports.read", "workspace"),
+                    ],
+                )
+                self.assertTrue(self.connection.closed)
 
     def test_unknown_callback_is_denied_without_database_lookup(self):
         with self.server.test_request_context(
