@@ -88,18 +88,28 @@ def test_workspace_role_does_not_replace_organization_visibility_gate():
     )
 
 
-def test_custom_roles_require_explicit_permissions():
-    assert tenant(
-        organization_role="custom_member",
-        organization_permissions={"workspace.list"},
+@pytest.mark.parametrize("role", ["owner", "admin", "editor", "analyst", "viewer"])
+def test_only_five_fixed_workspace_roles_are_accepted(role):
+    assert tenant(workspace_role=role, permission="workspace.read")
+
+
+def test_custom_workspace_permissions_cannot_grant_access():
+    assert not tenant(
         workspace_role="custom_analyst",
-        workspace_permissions={"analytics.read"},
+        workspace_permissions={"analytics.read", "reports.read"},
     )
     assert not tenant(
-        organization_role="custom_member",
-        organization_permissions={"workspace.list"},
-        workspace_role="custom_analyst",
-        workspace_permissions={"reports.read"},
+        workspace_role="viewer",
+        workspace_permissions={"accounts.manage"},
+        permission="accounts.manage",
+    )
+
+
+def test_unknown_workspace_role_cannot_be_rescued_by_custom_permissions():
+    assert not tenant(
+        workspace_role="custom_owner",
+        workspace_permissions={"workspace.manage", "billing.manage"},
+        permission="billing.manage",
     )
 
 
