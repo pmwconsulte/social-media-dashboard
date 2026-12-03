@@ -794,7 +794,7 @@ def sitemap_xml():
     )
     return Response(body, mimetype="application/xml")
 
-setup_auth(server)
+setup_auth(server, app)
 register_waitlist(server)
 
 
