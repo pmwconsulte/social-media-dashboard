@@ -122,6 +122,52 @@ class DashRequestAuthorizationTests(unittest.TestCase):
                 response = auth.authorize_dash_request(self.dash_app)
         self.assertEqual(response[1], 403)
 
+
+    def test_refreshed_environment_admin_does_not_depend_on_session_role(self):
+        with self.server.test_request_context("/_dash-layout"):
+            from flask import session
+            session.update({
+                "authenticated": True,
+                "workspace_id": "workspace-1",
+                "workspace_slug": "workspace",
+                "username": "environment-admin",
+            })
+            with patch.object(auth, "refresh_session_identity", return_value=True), \\
+                 patch.object(auth, "resolve_authorization_context", return_value=self.context) as resolver:
+                response = auth.authorize_dash_request(self.dash_app)
+        self.assertIsNone(response)
+        resolver.assert_called_once_with(
+            None,
+            principal_type="platform",
+            authenticated=True,
+            platform_role="platform_admin",
+        )
+        self.assertEqual(self.context.checked, [("analytics.read", "workspace")])
+
+    def test_tenant_user_id_takes_precedence_over_session_platform_role(self):
+        with self.server.test_request_context("/_dash-layout"):
+            from flask import session
+            session.update({
+                "authenticated": True,
+                "user_id": "user-1",
+                "workspace_id": "workspace-1",
+                "workspace_slug": "workspace",
+                "role": "platform_admin",
+            })
+            with patch.object(auth, "refresh_session_identity", return_value=True), \\
+                 patch.object(auth, "get_connection", return_value=self.connection), \\
+                 patch.object(auth, "resolve_authorization_context", return_value=self.context) as resolver:
+                response = auth.authorize_dash_request(self.dash_app)
+        self.assertIsNone(response)
+        resolver.assert_called_once_with(
+            self.connection,
+            principal_type="tenant",
+            authenticated=True,
+            user_id="user-1",
+            workspace_id="workspace-1",
+        )
+        self.assertTrue(self.connection.closed)
+
     def test_authorization_database_failure_returns_service_unavailable(self):
         with self.server.test_request_context("/_dash-layout"):
             from flask import session
