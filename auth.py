@@ -1412,12 +1412,12 @@ def authorize_dash_request(dash_app):
     if user_id:
         principal_type = "tenant"
         platform_role = None
-    elif session.get("role") == "platform_admin":
-        # refresh_session_identity has just validated the environment-admin session.
+    else:
+        # A successful refresh with no tenant user_id represents the validated
+        # environment-admin identity. Do not use the session role as an
+        # authorization input; refresh_session_identity already validated it.
         principal_type = "platform"
         platform_role = "platform_admin"
-    else:
-        return "Authorization context is unavailable", 403
 
     conn = None
     try:
