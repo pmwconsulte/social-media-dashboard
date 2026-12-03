@@ -6,6 +6,7 @@ from functools import wraps
 import bcrypt
 import base64
 import hashlib
+from html import escape as html_escape
 import secrets
 import requests
 from cryptography.fernet import Fernet, InvalidToken
@@ -1456,6 +1457,103 @@ def authorize_dash_request(dash_app):
     return None
 
 
+
+_DASH_CSRF_META_MARKER = "__PMW_CSRF_TOKEN__"
+_DASH_CSRF_SCRIPT = r"""
+<script>
+(function () {
+    "use strict";
+    function csrfToken() {
+        var meta = document.querySelector('meta[name="pmw-csrf-token"]');
+        return meta ? meta.getAttribute("content") : "";
+    }
+    function isDashMutation(url, method) {
+        try {
+            var parsed = new URL(url, window.location.href);
+            return parsed.origin === window.location.origin
+                && parsed.pathname.indexOf("/_dash-") === 0
+                && parsed.pathname.indexOf("/_dash-component-suites/") !== 0
+                && String(method || "GET").toUpperCase() !== "GET";
+        } catch (_error) {
+            return false;
+        }
+    }
+    if (window.fetch) {
+        var originalFetch = window.fetch;
+        window.fetch = function (input, init) {
+            var url = typeof input === "string" ? input : input.url;
+            var method = (init && init.method) || (input && input.method) || "GET";
+            if (isDashMutation(url, method)) {
+                var headers = new Headers(
+                    (init && init.headers) || (input instanceof Request ? input.headers : undefined)
+                );
+                headers.set("X-CSRF-Token", csrfToken());
+                init = Object.assign({}, init || {}, {headers: headers});
+            }
+            return originalFetch.call(this, input, init);
+        };
+    }
+    if (window.XMLHttpRequest) {
+        var originalOpen = XMLHttpRequest.prototype.open;
+        var originalSend = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (method, url) {
+            this.__pmwDashMethod = method;
+            this.__pmwDashUrl = url;
+            return originalOpen.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.send = function () {
+            if (isDashMutation(this.__pmwDashUrl, this.__pmwDashMethod)) {
+                this.setRequestHeader("X-CSRF-Token", csrfToken());
+            }
+            return originalSend.apply(this, arguments);
+        };
+    }
+})();
+</script>
+""".strip()
+
+
+def _install_dash_csrf_support(dash_app):
+    """Expose a per-session token and attach it to same-origin Dash mutations."""
+    if dash_app is None:
+        return
+    index_string = dash_app.index_string
+    if "</head>" not in index_string or "</body>" not in index_string:
+        raise RuntimeError("Dash index template does not expose the expected insertion points.")
+    if _DASH_CSRF_META_MARKER in index_string:
+        raise RuntimeError("Dash CSRF marker is already installed.")
+    dash_app.index_string = index_string.replace(
+        "</head>",
+        '<meta name="pmw-csrf-token" content="' + _DASH_CSRF_META_MARKER + '">\n</head>',
+        1,
+    ).replace("</body>", _DASH_CSRF_SCRIPT + "\n</body>", 1)
+
+    original_interpolate_index = dash_app.interpolate_index
+
+    def interpolate_index_with_csrf(*args, **kwargs):
+        rendered = original_interpolate_index(*args, **kwargs)
+        token = issue_csrf_token(session)
+        return rendered.replace(
+            _DASH_CSRF_META_MARKER,
+            html_escape(token, quote=True),
+        )
+
+    dash_app.interpolate_index = interpolate_index_with_csrf
+
+
+def _validate_dash_csrf_request():
+    """Require a session-bound token on state-changing private Dash requests."""
+    if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+        return None
+    path = request.path
+    if not path.startswith("/_dash-") or path.startswith("/_dash-component-suites/"):
+        return None
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not valid_csrf_token(session, supplied):
+        return "Pedido inválido ou expirado. Atualize a página e tente novamente.", 400
+    return None
+
+
 def setup_auth(server: Flask, dash_app=None):
     """Configure secure session authentication for the Dash server."""
     register_facebook_posts_route(server, get_connection, _token_cipher)
@@ -1471,6 +1569,8 @@ def setup_auth(server: Flask, dash_app=None):
         PERMANENT_SESSION_LIFETIME=3600,
     )
 
+    _install_dash_csrf_support(dash_app)
+
     @server.context_processor
     def inject_csrf_token():
         return {"csrf_token": issue_csrf_token(session)}
@@ -1481,8 +1581,8 @@ def setup_auth(server: Flask, dash_app=None):
         if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
             return None
         path = request.path
-        if path.startswith("/_dash-"):
-            return None
+        if path.startswith("/_dash-") and not path.startswith("/_dash-component-suites/"):
+            return _validate_dash_csrf_request()
         if path in {
             "/webhooks/whatsapp",
             "/webhooks/instagram",
