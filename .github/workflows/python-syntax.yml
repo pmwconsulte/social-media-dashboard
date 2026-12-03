@@ -102,5 +102,6 @@ jobs:
           tests/test_authorization_policy.py
           tests/test_authorization_context.py
           tests/test_dash_cumulative_authorization.py
+          tests/test_dash_csrf_protection.py
           test_social_identity.py
           tests/test_social_identity_policy.py
