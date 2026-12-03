@@ -149,13 +149,10 @@ class DashRequestAuthorizationTests(unittest.TestCase):
                         response = auth.authorize_dash_request(self.dash_app)
 
                 self.assertEqual(response[1], 403)
-                self.assertEqual(
-                    self.context.checked,
-                    [
-                        ("analytics.read", "workspace"),
-                        ("reports.read", "workspace"),
-                    ],
-                )
+                expected_checks = [("analytics.read", "workspace")]
+                if missing_permission != "analytics.read":
+                    expected_checks.append(("reports.read", "workspace"))
+                self.assertEqual(self.context.checked, expected_checks)
                 self.assertTrue(self.connection.closed)
 
     def test_unknown_callback_is_denied_without_database_lookup(self):
