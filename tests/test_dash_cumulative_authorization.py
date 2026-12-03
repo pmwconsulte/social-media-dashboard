@@ -65,8 +65,8 @@ class DashRequestAuthorizationTests(unittest.TestCase):
                 "authenticated": True, "user_id": "user-1",
                 "workspace_id": "workspace-1", "workspace_slug": "workspace",
             })
-            with patch.object(auth, "refresh_session_identity", return_value=True), \\
-                 patch.object(auth, "get_connection", return_value=self.connection), \\
+            with patch.object(auth, "refresh_session_identity", return_value=True), \
+                 patch.object(auth, "get_connection", return_value=self.connection), \
                  patch.object(auth, "resolve_authorization_context", return_value=self.context):
                 response = auth.authorize_dash_request(self.dash_app)
         self.assertIsNone(response)
@@ -84,8 +84,8 @@ class DashRequestAuthorizationTests(unittest.TestCase):
                 "authenticated": True, "user_id": "user-1",
                 "workspace_id": "workspace-1", "workspace_slug": "workspace",
             })
-            with patch.object(auth, "refresh_session_identity", return_value=True), \\
-                 patch.object(auth, "get_connection", return_value=self.connection), \\
+            with patch.object(auth, "refresh_session_identity", return_value=True), \
+                 patch.object(auth, "get_connection", return_value=self.connection), \
                  patch.object(auth, "resolve_authorization_context", return_value=self.context):
                 response = auth.authorize_dash_request(self.dash_app)
         self.assertIsNone(response)
@@ -102,7 +102,7 @@ class DashRequestAuthorizationTests(unittest.TestCase):
                 "authenticated": True, "user_id": "user-1",
                 "workspace_id": "workspace-1", "workspace_slug": "workspace",
             })
-            with patch.object(auth, "refresh_session_identity", return_value=True), \\
+            with patch.object(auth, "refresh_session_identity", return_value=True), \
                  patch.object(auth, "get_connection") as connection:
                 response = auth.authorize_dash_request(self.dash_app)
         self.assertEqual(response[1], 403)
@@ -116,8 +116,8 @@ class DashRequestAuthorizationTests(unittest.TestCase):
                 "authenticated": True, "user_id": "user-1",
                 "workspace_id": "workspace-1", "workspace_slug": "workspace",
             })
-            with patch.object(auth, "refresh_session_identity", return_value=True), \\
-                 patch.object(auth, "get_connection", return_value=self.connection), \\
+            with patch.object(auth, "refresh_session_identity", return_value=True), \
+                 patch.object(auth, "get_connection", return_value=self.connection), \
                  patch.object(auth, "resolve_authorization_context", return_value=self.context):
                 response = auth.authorize_dash_request(self.dash_app)
         self.assertEqual(response[1], 403)
@@ -129,8 +129,8 @@ class DashRequestAuthorizationTests(unittest.TestCase):
                 "authenticated": True, "user_id": "user-1",
                 "workspace_id": "workspace-1", "workspace_slug": "workspace",
             })
-            with patch.object(auth, "refresh_session_identity", return_value=True), \\
-                 patch.object(auth, "get_connection", return_value=self.connection), \\
+            with patch.object(auth, "refresh_session_identity", return_value=True), \
+                 patch.object(auth, "get_connection", return_value=self.connection), \
                  patch.object(
                      auth, "resolve_authorization_context",
                      side_effect=auth.AuthorizationResolutionError("database unavailable"),
