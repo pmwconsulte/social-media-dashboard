@@ -1576,6 +1576,11 @@ def setup_auth(server: Flask, dash_app=None):
         return {"csrf_token": issue_csrf_token(session)}
 
     @server.before_request
+    def enforce_cumulative_dash_authorization():
+        """Authorize every private Dash request against current database memberships."""
+        return authorize_dash_request(dash_app)
+
+    @server.before_request
     def enforce_csrf_for_state_changes():
         """Protect browser state changes while preserving signed provider webhooks."""
         if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
@@ -1596,11 +1601,6 @@ def setup_auth(server: Flask, dash_app=None):
             if not valid_csrf_token(session, supplied):
                 return "Pedido inválido ou expirado. Atualize a página e tente novamente.", 400
         return None
-
-    @server.before_request
-    def enforce_cumulative_dash_authorization():
-        """Authorize every private Dash request against current database memberships."""
-        return authorize_dash_request(dash_app)
 
     @server.get("/health")
     def health():
