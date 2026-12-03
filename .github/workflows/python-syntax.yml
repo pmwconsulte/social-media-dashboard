@@ -10,6 +10,7 @@ on:
       - feature/instagram-direct-inbox-phase1
       - feature/whatsapp-analytics-status-foundation
       - feature/multi-organization-foundation
+      - feature/dash-cumulative-authorization
 
 jobs:
   syntax:
@@ -100,5 +101,6 @@ jobs:
           tests/test_platform_admin_isolation.py
           tests/test_authorization_policy.py
           tests/test_authorization_context.py
+          tests/test_dash_cumulative_authorization.py
           test_social_identity.py
           tests/test_social_identity_policy.py
