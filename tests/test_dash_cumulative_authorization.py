@@ -30,19 +30,19 @@ class DashRequestAuthorizationTests(unittest.TestCase):
         self.server.secret_key = "test-secret"
         self.dash_app = type("DashRegistry", (), {
             "callback_map": {
-                "graph.figure": {"callback": self._analytics_callback},
-                "download.data": {"callback": self._report_callback},
+                "graph.figure": {"callback": self.atualizar},
+                "download.data": {"callback": self.descarregar_relatorio_pdf},
             }
         })()
         self.connection = FakeConnection()
         self.context = FakeContext()
 
     @staticmethod
-    def _analytics_callback():
+    def atualizar():
         pass
 
     @staticmethod
-    def _report_callback():
+    def descarregar_relatorio_pdf():
         pass
 
     def _authenticated_session(self, client):
