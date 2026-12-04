@@ -76,6 +76,10 @@ register_instagram_webhooks(server)
 from facebook_messenger import register_facebook_messenger
 register_facebook_messenger(server)
 
+# Unified communication entry point (reuses existing inboxes and permissions).
+from communication_hub import register_communication_hub
+register_communication_hub(server)
+
 
 @server.post("/whatsapp/send")
 @require_permission("messaging.reply")
@@ -1603,7 +1607,23 @@ app.layout = html.Div(
                             },
                         ),
                         html.A(
-                            "💬 Mensagens",
+                            "💬 Comunicação",
+                            id="botao-comunicacao",
+                            href="/comunicacao",
+                            title="Abrir a área central de comunicação",
+                            style={
+                                "display": "inline-block",
+                                "padding": "9px 14px",
+                                "borderRadius": "9px",
+                                "background": "#0f766e",
+                                "color": "white",
+                                "textDecoration": "none",
+                                "fontWeight": "700",
+                                "fontSize": "13px",
+                            },
+                        ),
+                        html.A(
+                            "💬 Mensagens Instagram",
                             id="botao-mensagens",
                             href="/instagram/inbox",
                             title="Abrir a caixa de entrada do Instagram Direct",
