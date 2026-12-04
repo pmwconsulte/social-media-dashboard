@@ -69,3 +69,15 @@ def test_communication_hub_hides_analytics_without_permission(monkeypatch):
 
     assert response.status_code == 200
     assert "/whatsapp/analytics" not in page
+
+
+def test_communication_hub_denies_role_without_messaging_read(monkeypatch):
+    client = _client(monkeypatch)
+    with client.session_transaction() as current_session:
+        current_session["authenticated"] = True
+        current_session["role"] = "analyst"
+        current_session["workspace_slug"] = "pmw-consultoria"
+
+    response = client.get("/comunicacao")
+
+    assert response.status_code == 403
