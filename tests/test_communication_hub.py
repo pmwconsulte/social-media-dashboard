@@ -1,4 +1,4 @@
-from flask import Flask, session
+from flask import Flask
 
 import communication_hub
 import security_rbac
@@ -8,6 +8,11 @@ def _client(monkeypatch):
     app = Flask(__name__)
     app.secret_key = "communication-hub-test-secret"
     app.config.update(TESTING=True)
+
+    @app.get("/login")
+    def login():
+        return "login", 200
+
     monkeypatch.setattr(security_rbac, "refresh_session_identity", lambda current_session: True)
     communication_hub.register_communication_hub(app)
     return app.test_client()
