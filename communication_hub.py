@@ -9,6 +9,7 @@ from html import escape
 from flask import Response, abort, redirect, session, url_for
 from werkzeug.exceptions import HTTPException
 from security_rbac import has_permission, refresh_session_identity
+from database import get_connection
 
 
 def _require_any_permission(*permissions):
@@ -56,6 +57,117 @@ def _channel_card(title, subtitle, href, accent, description):
     )
 
 
+def _load_platform_metrics(workspace_slug):
+    """Read the latest existing 28-day snapshots; never calls external APIs."""
+    empty = {
+        "views": None,
+        "reach": None,
+        "interactions": None,
+        "snapshot_date": None,
+    }
+    metrics = {"Facebook": dict(empty), "Instagram": dict(empty)}
+    conn = None
+    try:
+        conn = get_connection()
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT SUM(views), SUM(unique_viewers), SUM(interactions), MAX(snapshot_date)
+                FROM (
+                    SELECT DISTINCT ON (m.social_account_id)
+                        m.social_account_id, m.views, m.unique_viewers,
+                        m.interactions, m.snapshot_date
+                    FROM facebook_period_snapshots m
+                    INNER JOIN social_accounts sa ON sa.id = m.social_account_id
+                    INNER JOIN workspaces w ON w.id = sa.workspace_id
+                    WHERE w.slug = %s
+                      AND sa.platform = 'Facebook'
+                      AND COALESCE(sa.is_active, TRUE) = TRUE
+                      AND m.period_days = 28
+                      AND m.snapshot_date >= CURRENT_DATE - INTERVAL '2 days'
+                    ORDER BY m.social_account_id, m.snapshot_date DESC, m.created_at DESC
+                ) latest
+                """,
+                (workspace_slug,),
+            )
+            row = cur.fetchone()
+            if row:
+                metrics["Facebook"] = {
+                    "views": int(row[0]) if row[0] is not None else None,
+                    "reach": int(row[1]) if row[1] is not None else None,
+                    "interactions": int(row[2]) if row[2] is not None else None,
+                    "snapshot_date": row[3].isoformat() if row[3] else None,
+                }
+
+            cur.execute(
+                """
+                SELECT SUM(reach), SUM(views), SUM(interactions), MAX(snapshot_date)
+                FROM (
+                    SELECT DISTINCT ON (m.social_account_id)
+                        m.social_account_id, m.reach, m.views,
+                        m.interactions, m.snapshot_date
+                    FROM instagram_insights_28d m
+                    INNER JOIN social_accounts sa ON sa.id = m.social_account_id
+                    INNER JOIN workspaces w ON w.id = sa.workspace_id
+                    WHERE w.slug = %s
+                      AND POSITION('instagram' IN LOWER(sa.platform)) > 0
+                      AND COALESCE(sa.is_active, TRUE) = TRUE
+                      AND m.snapshot_date >= CURRENT_DATE - INTERVAL '2 days'
+                    ORDER BY m.social_account_id, m.snapshot_date DESC, m.created_at DESC
+                ) latest
+                """,
+                (workspace_slug,),
+            )
+            row = cur.fetchone()
+            if row:
+                metrics["Instagram"] = {
+                    "reach": int(row[0]) if row[0] is not None else None,
+                    "views": int(row[1]) if row[1] is not None else None,
+                    "interactions": int(row[2]) if row[2] is not None else None,
+                    "snapshot_date": row[3].isoformat() if row[3] else None,
+                }
+        return metrics
+    except Exception as exc:
+        print(f"[COMMUNICATION METRICS] Snapshots indisponíveis: {type(exc).__name__}.")
+        return metrics
+    finally:
+        if conn:
+            conn.close()
+
+
+def _format_metric(value):
+    if value is None:
+        return "N/D"
+    return f"{int(value):,}".replace(",", " ")
+
+
+def _platform_metric_card(platform, values, reach_label, accent):
+    snapshot_date = escape(str(values.get("snapshot_date") or "N/D"))
+    items = [
+        ("Visualizações", values.get("views")),
+        (reach_label, values.get("reach")),
+        ("Interações", values.get("interactions")),
+    ]
+    metric_items = "".join(
+        "<div class='metric-item'><span>" + label + "</span><strong>"
+        + _format_metric(value) + "</strong></div>"
+        for label, value in items
+    )
+    freshness = (
+        "Última sincronização: " + snapshot_date
+        if values.get("snapshot_date")
+        else "Sem snapshot recente disponível; os valores permanecem N/D."
+    )
+    return (
+        "<article class='platform-metrics' style='--metric-accent:" + accent + "'>"
+        "<div class='platform-metrics-head'><h3>" + platform + "</h3>"
+        "<span>Últimos 28 dias</span></div>"
+        "<div class='metrics-values'>" + metric_items + "</div>"
+        "<p class='metrics-freshness'>" + freshness + "</p>"
+        "</article>"
+    )
+
+
 def register_communication_hub(server):
     @server.get("/comunicacao")
     @_require_any_permission("messaging.read", "publishing.read", "analytics.read")
@@ -84,11 +196,26 @@ def register_communication_hub(server):
                 ),
             ]) + "</section>"
 
-        analytics_link = ""
+        metrics_section = ""
         if has_permission(session.get("role"), "analytics.read"):
-            analytics_link = (
+            platform_metrics = _load_platform_metrics(session.get("workspace_slug") or "")
+            metrics_section = (
+                "<section class='metrics-section'>"
+                "<div><p class='section-label metrics-label'>DESEMPENHO E MÉTRICAS</p>"
+                "<h2>Insights das redes sociais</h2>"
+                "<p class='metrics-intro'>Indicadores oficiais dos últimos 28 dias, lidos dos snapshots já guardados no workspace. "
+                "Os dados de cada plataforma mantêm a sua definição e não são somados entre si.</p></div>"
+                "<div class='metrics-grid'>"
+                + _platform_metric_card(
+                    "Facebook", platform_metrics["Facebook"], "Pessoas únicas", "#1877f2"
+                )
+                + _platform_metric_card(
+                    "Instagram", platform_metrics["Instagram"], "Alcance único", "#a855f7"
+                )
+                + "</div>"
                 "<a class='secondary' href='/whatsapp/analytics'>"
                 "📊 Consultar métricas de atendimento WhatsApp</a>"
+                "</section>"
             )
 
         publishing_section = ""
@@ -129,6 +256,22 @@ h2{font-size:18px;margin:0 0 5px}
 .open{display:flex;justify-content:space-between;align-items:center;margin-top:auto;background:#1e293b;border-radius:9px;padding:11px 13px}
 .footer{margin-top:22px;padding:15px 17px;border:1px solid #263449;border-radius:12px;color:#94a3b8;font-size:13px;line-height:1.55}
 .secondary{display:inline-block;margin-top:17px;padding:10px 13px;background:#172554;border-radius:9px}
+.metrics-section{margin-top:24px;padding:21px;background:#0b1426;border:1px solid #263449;border-radius:16px}
+.metrics-label{color:#a78bfa}
+.metrics-section>div:first-child h2{font-size:20px;margin:0 0 7px}
+.metrics-intro{color:#94a3b8;font-size:14px;line-height:1.55;margin:0;max-width:850px}
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:18px}
+.platform-metrics{background:#111827;border:1px solid #263449;border-top:3px solid var(--metric-accent);border-radius:13px;padding:17px;min-width:0}
+.platform-metrics-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.platform-metrics-head h3{font-size:17px;margin:0}
+.platform-metrics-head span{font-size:11px;color:#cbd5e1;background:#1e293b;border-radius:20px;padding:5px 8px;white-space:nowrap}
+.metrics-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.metric-item{min-width:0;padding:11px 8px;background:#172554;border-radius:9px;text-align:center}
+.metric-item span{display:block;min-height:30px;color:#cbd5e1;font-size:11px;line-height:1.35}
+.metric-item strong{display:block;margin-top:7px;color:#f8fafc;font-size:clamp(17px,2.4vw,23px);overflow-wrap:anywhere}
+.metrics-freshness{color:#94a3b8;font-size:11px;line-height:1.4;margin:13px 0 0}
+@media(max-width:420px){.metrics-values{grid-template-columns:1fr}.metric-item{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px}.metric-item span{min-height:0}.metric-item strong{margin:0}}
+
 .publishing{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-top:22px;padding:20px;background:#111827;border:1px solid #263449;border-left:3px solid #1877f2;border-radius:15px}
 .section-label{color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:.08em;margin:0 0 8px}
 .publishing h2{font-size:18px;margin:0 0 7px}
@@ -140,7 +283,7 @@ h2{font-size:18px;margin:0 0 5px}
 <span class="workspace">Workspace: """ + workspace + """</span></div>
 <a class="back" href="/">← Voltar ao Dashboard</a></header>
 """ + cards + """
-""" + analytics_link + publishing_section + """
+""" + metrics_section + publishing_section + """
 <p class="footer">A disponibilidade e a ligação de cada canal são confirmadas na respectiva caixa de entrada. Esta área centraliza a navegação; não mistura conversas nem credenciais entre plataformas.</p>
 </main></body></html>"""
         return Response(page, status=200, mimetype="text/html")
