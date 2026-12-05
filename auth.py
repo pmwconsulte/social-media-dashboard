@@ -2228,7 +2228,7 @@ def setup_auth(server: Flask):
                 .notice{padding:10px 12px;border-radius:8px;background:#164e63;color:#cffafe;margin:10px 0}
                 .error{padding:10px 12px;border-radius:8px;background:#7f1d1d;color:#fee2e2;margin:10px 0}
                 @media(max-width:700px){body{padding:12px}.grid{grid-template-columns:1fr}.msg{max-width:90%}}
-                </style><div class="wrap"><p><a href="/account">← Minha Conta</a></p>
+                </style><div class="wrap"><p><a href="/comunicacao">← Voltar ao Centro de Comunicação</a></p>
                 <h1>Instagram Direct</h1><p class="muted">Conta: {{ username }} · Workspace protegido</p>
                 <div class="grid"><section class="panel"><h2>Conversas</h2>
                 {% for item in conversations %}
