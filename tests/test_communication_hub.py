@@ -13,7 +13,7 @@ def _client(monkeypatch):
     def login():
         return "login", 200
 
-    monkeypatch.setattr(security_rbac, "refresh_session_identity", lambda current_session: True)
+    monkeypatch.setattr(communication_hub, "refresh_session_identity", lambda current_session: True)
     communication_hub.register_communication_hub(app)
     return app.test_client()
 
