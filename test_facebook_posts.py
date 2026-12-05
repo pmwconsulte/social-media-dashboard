@@ -119,6 +119,8 @@ def test_only_pages_from_current_workspace_query_are_rendered(client, monkeypatc
     response = test_client.get("/facebook/posts")
     assert response.status_code == 200
     assert "PMW Consult" in response.get_data(as_text=True)
+    assert 'href="/comunicacao"' in response.get_data(as_text=True)
+    assert "Voltar ao Centro de Comunicação" in response.get_data(as_text=True)
     assert "Ayane Doces" in response.get_data(as_text=True)
     assert "Página de outro workspace" not in response.get_data(as_text=True)
     assert connection.fake_cursor.params == ("workspace-test",)
