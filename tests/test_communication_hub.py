@@ -14,6 +14,10 @@ def _client(monkeypatch):
         return "login", 200
 
     monkeypatch.setattr(communication_hub, "refresh_session_identity", lambda current_session: True)
+    monkeypatch.setattr(communication_hub, "_load_platform_metrics", lambda workspace_slug: {
+        "Facebook": {"views": None, "reach": None, "interactions": None, "snapshot_date": None},
+        "Instagram": {"views": None, "reach": None, "interactions": None, "snapshot_date": None},
+    })
     communication_hub.register_communication_hub(app)
     return app.test_client()
 
@@ -97,6 +101,10 @@ def test_communication_hub_allows_analyst_without_messaging_access(monkeypatch):
     assert response.status_code == 200
     assert "Centro de Comunicação" in page
     assert "/whatsapp/analytics" in page
+    assert "DESEMPENHO E MÉTRICAS" in page
+    assert "Insights das redes sociais" in page
+    assert "Facebook" in page and "Instagram" in page
+    assert "Pessoas únicas" in page and "Alcance único" in page
     assert "/facebook/posts" in page
     assert "/whatsapp/inbox" not in page
     assert "/facebook/messenger/inbox" not in page
@@ -114,3 +122,60 @@ def test_communication_hub_denies_user_without_any_section_permission(monkeypatc
     response = client.get("/comunicacao")
 
     assert response.status_code == 403
+
+
+def test_communication_hub_displays_existing_platform_snapshots(monkeypatch):
+    client = _client(monkeypatch)
+    monkeypatch.setattr(
+        communication_hub,
+        "_load_platform_metrics",
+        lambda workspace_slug: {
+            "Facebook": {
+                "views": 12500,
+                "reach": 3400,
+                "interactions": 215,
+                "snapshot_date": "2026-12-05",
+            },
+            "Instagram": {
+                "views": 18700,
+                "reach": 9200,
+                "interactions": 640,
+                "snapshot_date": "2026-12-05",
+            },
+        },
+    )
+    with client.session_transaction() as current_session:
+        current_session["authenticated"] = True
+        current_session["role"] = "analyst"
+        current_session["workspace_slug"] = "pmw-consultoria"
+
+    response = client.get("/comunicacao")
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "12 500" in page
+    assert "3 400" in page
+    assert "18 700" in page
+    assert "9 200" in page
+    assert "Última sincronização: 2026-12-05" in page
+    assert "Sem snapshot recente disponível" not in page
+
+
+def test_communication_hub_hides_social_metrics_without_analytics_permission(monkeypatch):
+    client = _client(monkeypatch)
+    monkeypatch.setattr(
+        communication_hub,
+        "has_permission",
+        lambda role, permission: permission == "messaging.read",
+    )
+    with client.session_transaction() as current_session:
+        current_session["authenticated"] = True
+        current_session["role"] = "owner"
+        current_session["workspace_slug"] = "pmw-consultoria"
+
+    response = client.get("/comunicacao")
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "DESEMPENHO E MÉTRICAS" not in page
+    assert "Insights das redes sociais" not in page
