@@ -462,7 +462,7 @@ a{{color:#38bdf8;text-decoration:none;font-weight:700}}
 </style></head><body><main>
 <header><div><h1>💬 WhatsApp — Caixa de Entrada</h1>
 <div class="muted">{safe(workspace[1] or workspace_slug)} · Últimas 100 mensagens</div></div>
-<a href="/">← Voltar ao Dashboard</a></header>
+<a href="/comunicacao">← Voltar ao Centro de Comunicação</a></header>
 <section class="panel">
 {new_conversation}
 <form method="get">
