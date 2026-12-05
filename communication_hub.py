@@ -3,10 +3,37 @@
 This page deliberately does not merge message stores or integration credentials.
 Each channel continues to use its existing workspace-scoped route and permission checks.
 """
+from functools import wraps
 from html import escape
 
-from flask import Response, session
-from security_rbac import has_permission, require_permission
+from flask import Response, abort, redirect, session, url_for
+from werkzeug.exceptions import HTTPException
+from security_rbac import has_permission, refresh_session_identity
+
+
+def _require_any_permission(*permissions):
+    """Allow entry when the authenticated user has at least one section permission."""
+    def decorate(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            if not session.get("authenticated"):
+                return redirect(url_for("login"))
+
+            try:
+                if not refresh_session_identity(session):
+                    abort(401)
+            except HTTPException:
+                raise
+            except Exception:
+                session.clear()
+                abort(503)
+
+            role = session.get("role")
+            if not any(has_permission(role, permission) for permission in permissions):
+                abort(403)
+            return view(*args, **kwargs)
+        return wrapped
+    return decorate
 
 
 def _channel_icon(title):
@@ -31,29 +58,31 @@ def _channel_card(title, subtitle, href, accent, description):
 
 def register_communication_hub(server):
     @server.get("/comunicacao")
-    @require_permission("messaging.read")
+    @_require_any_permission("messaging.read", "publishing.read", "analytics.read")
     def communication_hub():
         if not session.get("authenticated"):
             return Response("", status=302, headers={"Location": "/login"})
 
         workspace = escape(str(session.get("workspace_slug") or "Workspace"))
-        cards = "".join([
-            _channel_card(
-                "WhatsApp", "WhatsApp Business Platform", "/whatsapp/inbox",
-                "#22c55e",
-                "Consulte conversas e responda através da integração WhatsApp já configurada para o seu workspace.",
-            ),
-            _channel_card(
-                "Facebook Messenger", "Mensagens das Páginas Facebook",
-                "/facebook/messenger/inbox", "#3b82f6",
-                "Aceda às conversas recebidas pelas Páginas Facebook ligadas a este workspace.",
-            ),
-            _channel_card(
-                "Instagram Direct", "Mensagens da conta Instagram",
-                "/instagram/inbox", "#a855f7",
-                "Consulte e responda às mensagens Direct através da caixa de entrada Instagram existente.",
-            ),
-        ])
+        cards = ""
+        if has_permission(session.get("role"), "messaging.read"):
+            cards = "<section class='grid'>" + "".join([
+                _channel_card(
+                    "WhatsApp", "WhatsApp Business Platform", "/whatsapp/inbox",
+                    "#22c55e",
+                    "Consulte conversas e responda através da integração WhatsApp já configurada para o seu workspace.",
+                ),
+                _channel_card(
+                    "Facebook Messenger", "Mensagens das Páginas Facebook",
+                    "/facebook/messenger/inbox", "#3b82f6",
+                    "Aceda às conversas recebidas pelas Páginas Facebook ligadas a este workspace.",
+                ),
+                _channel_card(
+                    "Instagram Direct", "Mensagens da conta Instagram",
+                    "/instagram/inbox", "#a855f7",
+                    "Consulte e responda às mensagens Direct através da caixa de entrada Instagram existente.",
+                ),
+            ]) + "</section>"
 
         analytics_link = ""
         if has_permission(session.get("role"), "analytics.read"):
@@ -110,7 +139,7 @@ h2{font-size:18px;margin:0 0 5px}
 <p class="intro">Aceda às conversas dos seus canais num único ponto. Cada caixa de entrada mantém a sua integração, permissões e protecção de dados.</p>
 <span class="workspace">Workspace: """ + workspace + """</span></div>
 <a class="back" href="/">← Voltar ao Dashboard</a></header>
-<section class="grid">""" + cards + """</section>
+""" + cards + """
 """ + analytics_link + publishing_section + """
 <p class="footer">A disponibilidade e a ligação de cada canal são confirmadas na respectiva caixa de entrada. Esta área centraliza a navegação; não mistura conversas nem credenciais entre plataformas.</p>
 </main></body></html>"""
