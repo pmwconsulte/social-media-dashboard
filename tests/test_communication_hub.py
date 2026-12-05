@@ -13,7 +13,7 @@ def _client(monkeypatch):
     def login():
         return "login", 200
 
-    monkeypatch.setattr(security_rbac, "refresh_session_identity", lambda current_session: True)
+    monkeypatch.setattr(communication_hub, "refresh_session_identity", lambda current_session: True)
     communication_hub.register_communication_hub(app)
     return app.test_client()
 
@@ -64,9 +64,12 @@ def test_communication_hub_escapes_workspace_label(monkeypatch):
     assert "<script>alert(1)</script>" not in page
 
 
-def test_communication_hub_hides_analytics_without_permission(monkeypatch):
+def test_communication_hub_hides_analytics_and_publications_without_permission(monkeypatch):
     client = _client(monkeypatch)
-    monkeypatch.setattr(communication_hub, "has_permission", lambda role, permission: False)
+    monkeypatch.setattr(
+        communication_hub, "has_permission",
+        lambda role, permission: permission == "messaging.read",
+    )
     with client.session_transaction() as current_session:
         current_session["authenticated"] = True
         current_session["role"] = "owner"
@@ -81,8 +84,28 @@ def test_communication_hub_hides_analytics_without_permission(monkeypatch):
     assert "Publicações do Facebook" not in page
 
 
-def test_communication_hub_denies_role_without_messaging_read(monkeypatch):
+def test_communication_hub_allows_analyst_without_messaging_access(monkeypatch):
     client = _client(monkeypatch)
+    with client.session_transaction() as current_session:
+        current_session["authenticated"] = True
+        current_session["role"] = "analyst"
+        current_session["workspace_slug"] = "pmw-consultoria"
+
+    response = client.get("/comunicacao")
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "Centro de Comunicação" in page
+    assert "/whatsapp/analytics" in page
+    assert "/facebook/posts" in page
+    assert "/whatsapp/inbox" not in page
+    assert "/facebook/messenger/inbox" not in page
+    assert "/instagram/inbox" not in page
+
+
+def test_communication_hub_denies_user_without_any_section_permission(monkeypatch):
+    client = _client(monkeypatch)
+    monkeypatch.setattr(communication_hub, "has_permission", lambda role, permission: False)
     with client.session_transaction() as current_session:
         current_session["authenticated"] = True
         current_session["role"] = "analyst"
