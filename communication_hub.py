@@ -62,6 +62,18 @@ def register_communication_hub(server):
                 "📊 Consultar métricas de atendimento WhatsApp</a>"
             )
 
+        publishing_section = ""
+        if has_permission(session.get("role"), "publishing.read"):
+            publishing_section = (
+                "<section class='publishing'>"
+                "<div><p class='section-label'>PUBLICAÇÃO E GESTÃO DE CONTEÚDOS</p>"
+                "<h2>Publicações do Facebook</h2>"
+                "<p>Consulte as publicações já partilhadas nas Páginas Facebook "
+                "ligadas a este workspace. Esta área é apenas de consulta.</p></div>"
+                "<a href='/facebook/posts'>Consultar publicações <span aria-hidden='true'>→</span></a>"
+                "</section>"
+            )
+
         page = """<!doctype html>
 <html lang="pt"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -88,13 +100,18 @@ h2{font-size:18px;margin:0 0 5px}
 .open{display:flex;justify-content:space-between;align-items:center;margin-top:auto;background:#1e293b;border-radius:9px;padding:11px 13px}
 .footer{margin-top:22px;padding:15px 17px;border:1px solid #263449;border-radius:12px;color:#94a3b8;font-size:13px;line-height:1.55}
 .secondary{display:inline-block;margin-top:17px;padding:10px 13px;background:#172554;border-radius:9px}
+.publishing{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-top:22px;padding:20px;background:#111827;border:1px solid #263449;border-left:3px solid #1877f2;border-radius:15px}
+.section-label{color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:.08em;margin:0 0 8px}
+.publishing h2{font-size:18px;margin:0 0 7px}
+.publishing p:not(.section-label){color:#94a3b8;font-size:14px;line-height:1.5;margin:0;max-width:700px}
+.publishing>a{display:inline-flex;align-items:center;gap:12px;padding:11px 14px;background:#1e293b;border-radius:9px;white-space:nowrap}
 </style></head><body><main>
 <header><div><p class="eyebrow">PMW · Serviços integrados</p><h1>Centro de Comunicação</h1>
 <p class="intro">Aceda às conversas dos seus canais num único ponto. Cada caixa de entrada mantém a sua integração, permissões e protecção de dados.</p>
 <span class="workspace">Workspace: """ + workspace + """</span></div>
 <a class="back" href="/">← Voltar ao Dashboard</a></header>
 <section class="grid">""" + cards + """</section>
-""" + analytics_link + """
+""" + analytics_link + publishing_section + """
 <p class="footer">A disponibilidade e a ligação de cada canal são confirmadas na respectiva caixa de entrada. Esta área centraliza a navegação; não mistura conversas nem credenciais entre plataformas.</p>
 </main></body></html>"""
         return Response(page, status=200, mimetype="text/html")
