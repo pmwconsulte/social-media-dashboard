@@ -44,6 +44,9 @@ def test_communication_hub_shows_existing_channels(monkeypatch):
     assert "/facebook/messenger/inbox" in page
     assert "/instagram/inbox" in page
     assert "/whatsapp/analytics" in page
+    assert "Publicações do Facebook" in page
+    assert "/facebook/posts" in page
+    assert "apenas de consulta" in page
 
 
 def test_communication_hub_escapes_workspace_label(monkeypatch):
@@ -74,6 +77,8 @@ def test_communication_hub_hides_analytics_without_permission(monkeypatch):
 
     assert response.status_code == 200
     assert "/whatsapp/analytics" not in page
+    assert "/facebook/posts" not in page
+    assert "Publicações do Facebook" not in page
 
 
 def test_communication_hub_denies_role_without_messaging_read(monkeypatch):
