@@ -251,7 +251,7 @@ def register_communication_hub(server):
                 "<p class='metrics-intro'>Indicadores oficiais dos últimos 28 dias, lidos dos snapshots já guardados no workspace. "
                 "Os dados de cada plataforma mantêm a sua definição e não são somados entre si.</p></div>"
                 + _consolidated_metrics_table(platform_metrics)
-                "<a class='secondary' href='/whatsapp/analytics'>"
+                + "<a class='secondary' href='/whatsapp/analytics'>"
                 "📊 Consultar métricas de atendimento WhatsApp</a>"
                 "</section>"
             )
