@@ -24,7 +24,7 @@ def _channel_card(title, subtitle, href, accent, description):
         "<div class='channel-head'><span class='channel-mark'>" + _channel_icon(title) + "</span>"
         "<div><h2>" + title + "</h2><p>" + subtitle + "</p></div></div>"
         "<p class='description'>" + description + "</p>"
-        "<a class='open' href='" + href + "'>Abrir caixa de entrada <span aria-hidden='true'>?</span></a>"
+        "<a class='open' href='" + href + "'>Abrir caixa de entrada <span aria-hidden='true'>→</span></a>"
         "</article>"
     )
 
