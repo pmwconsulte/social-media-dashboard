@@ -1,0 +1,88 @@
+from flask import Flask
+
+import communication_hub
+import security_rbac
+
+
+def _client(monkeypatch):
+    app = Flask(__name__)
+    app.secret_key = "communication-hub-test-secret"
+    app.config.update(TESTING=True)
+
+    @app.get("/login")
+    def login():
+        return "login", 200
+
+    monkeypatch.setattr(security_rbac, "refresh_session_identity", lambda current_session: True)
+    communication_hub.register_communication_hub(app)
+    return app.test_client()
+
+
+def test_communication_hub_requires_login(monkeypatch):
+    client = _client(monkeypatch)
+
+    response = client.get("/comunicacao")
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/login")
+
+
+def test_communication_hub_shows_existing_channels(monkeypatch):
+    client = _client(monkeypatch)
+    with client.session_transaction() as current_session:
+        current_session["authenticated"] = True
+        current_session["role"] = "owner"
+        current_session["workspace_slug"] = "pmw-consultoria"
+
+    response = client.get("/comunicacao")
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "Centro de Comunicação" in page
+    assert "Workspace: pmw-consultoria" in page
+    assert "/whatsapp/inbox" in page
+    assert "/facebook/messenger/inbox" in page
+    assert "/instagram/inbox" in page
+    assert "/whatsapp/analytics" in page
+
+
+def test_communication_hub_escapes_workspace_label(monkeypatch):
+    client = _client(monkeypatch)
+    with client.session_transaction() as current_session:
+        current_session["authenticated"] = True
+        current_session["role"] = "owner"
+        current_session["workspace_slug"] = "<script>alert(1)</script>"
+
+    response = client.get("/comunicacao")
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+    assert "<script>alert(1)</script>" not in page
+
+
+def test_communication_hub_hides_analytics_without_permission(monkeypatch):
+    client = _client(monkeypatch)
+    monkeypatch.setattr(communication_hub, "has_permission", lambda role, permission: False)
+    with client.session_transaction() as current_session:
+        current_session["authenticated"] = True
+        current_session["role"] = "owner"
+        current_session["workspace_slug"] = "pmw-consultoria"
+
+    response = client.get("/comunicacao")
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "/whatsapp/analytics" not in page
+
+
+def test_communication_hub_denies_role_without_messaging_read(monkeypatch):
+    client = _client(monkeypatch)
+    with client.session_transaction() as current_session:
+        current_session["authenticated"] = True
+        current_session["role"] = "analyst"
+        current_session["workspace_slug"] = "pmw-consultoria"
+
+    response = client.get("/comunicacao")
+
+    assert response.status_code == 403
