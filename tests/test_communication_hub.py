@@ -157,7 +157,11 @@ def test_communication_hub_displays_existing_platform_snapshots(monkeypatch):
     assert "3 400" in page
     assert "18 700" in page
     assert "9 200" in page
-    assert "Última sincronização: 2026-12-05" in page
+    assert "Facebook: 2026-12-05" in page
+    assert "Instagram: 2026-12-05" in page
+    assert "Visão consolidada — últimos 28 dias" in page
+    assert "sem comparação directa" in page
+    assert "não somar nem criar rankings" in page
     assert "Sem snapshot recente disponível" not in page
 
 
