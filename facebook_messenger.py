@@ -533,7 +533,7 @@ button{{border:0;border-radius:8px;padding:11px 16px;background:#2563eb;color:#f
 .tools{{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}}input[type=search]{{padding:11px;border:1px solid #334155;border-radius:8px;background:#081426;color:#fff;min-width:220px}}
 .empty{{padding:35px;text-align:center;color:#94a3b8}}.notice{{color:#86efac;margin:10px 0}}
 </style></head><body><main><header><div><h1>Facebook Messenger — Caixa de Entrada</h1>
-<div class="muted">{escape(str(page_name or page_id))} · Últimas 100 mensagens</div></div><a href="/">← Voltar ao Dashboard</a></header>
+<div class="muted">{escape(str(page_name or page_id))} · Últimas 100 mensagens</div></div><a href="/comunicacao">← Voltar ao Centro de Comunicação</a></header>
 <section class="panel"><div class="notice">{notice}</div>
 <form method="post" class="tools"><input type="hidden" name="csrf_token" value="{escape(csrf)}">
 <input type="hidden" name="account" value="{escape(str(account_id))}"><input type="hidden" name="action" value="subscribe">
