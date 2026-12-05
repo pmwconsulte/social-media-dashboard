@@ -194,7 +194,7 @@ def register_facebook_posts_route(server, get_connection, token_cipher):
         .post{background:#111827;border:1px solid #334155;border-radius:12px;padding:18px;margin:14px 0}
         .post img{max-width:100%;max-height:420px;object-fit:contain;border-radius:8px}.attachment{margin-top:12px}.attachment img{display:block}.attachment a{display:inline-block;margin-top:6px}.post-video{display:block;width:100%;max-width:720px;max-height:560px;background:#000;border-radius:8px}
         .stats{color:#7dd3fc}.post a,a{color:#7dd3fc}
-        </style></head><body><main><p><a href="/account">← Voltar à conta</a></p>
+        </style></head><body><main><p><a href="/comunicacao">← Voltar ao Centro de Comunicação</a></p>
         <h1>Publicações do Facebook</h1>
         <p class="muted">Publicações devolvidas pela API oficial. Apenas os campos confirmados pela Meta são apresentados.</p>
         <form method="get"><label for="page">Página: </label>
