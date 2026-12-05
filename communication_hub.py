@@ -168,6 +168,51 @@ def _platform_metric_card(platform, values, reach_label, accent):
     )
 
 
+
+def _consolidated_metrics_table(metrics):
+    """Render platform-native 28-day metrics side by side without cross-platform aggregation."""
+    facebook = metrics["Facebook"]
+    instagram = metrics["Instagram"]
+    rows = [
+        (
+            "Visualizações",
+            facebook.get("views"),
+            instagram.get("views"),
+            "Valores nativos de cada plataforma; apresentados lado a lado, sem total conjunto.",
+        ),
+        (
+            "Audiência",
+            facebook.get("reach"),
+            instagram.get("reach"),
+            "Facebook: pessoas únicas. Instagram: alcance único. Indicadores distintos, sem comparação directa.",
+        ),
+        (
+            "Interações",
+            facebook.get("interactions"),
+            instagram.get("interactions"),
+            "A composição das interacções pode diferir entre plataformas; não somar nem criar rankings.",
+        ),
+    ]
+    row_html = "".join(
+        "<tr><th scope='row'>" + label + "</th><td>" + _format_metric(fb_value)
+        + "</td><td>" + _format_metric(ig_value) + "</td><td>" + note + "</td></tr>"
+        for label, fb_value, ig_value, note in rows
+    )
+    facebook_date = escape(str(facebook.get("snapshot_date") or "N/D"))
+    instagram_date = escape(str(instagram.get("snapshot_date") or "N/D"))
+    return (
+        "<div class='comparison-wrap'>"
+        "<table class='comparison-table'>"
+        "<caption>Visão consolidada — últimos 28 dias</caption>"
+        "<thead><tr><th scope='col'>Indicador</th><th scope='col'>Facebook</th>"
+        "<th scope='col'>Instagram</th><th scope='col'>Nota de leitura</th></tr></thead>"
+        "<tbody>" + row_html + "</tbody></table>"
+        "<p class='comparison-dates'>Último snapshot — Facebook: " + facebook_date
+        + " · Instagram: " + instagram_date + "</p>"
+        "</div>"
+    )
+
+
 def register_communication_hub(server):
     @server.get("/comunicacao")
     @_require_any_permission("messaging.read", "publishing.read", "analytics.read")
@@ -205,14 +250,7 @@ def register_communication_hub(server):
                 "<h2>Insights das redes sociais</h2>"
                 "<p class='metrics-intro'>Indicadores oficiais dos últimos 28 dias, lidos dos snapshots já guardados no workspace. "
                 "Os dados de cada plataforma mantêm a sua definição e não são somados entre si.</p></div>"
-                "<div class='metrics-grid'>"
-                + _platform_metric_card(
-                    "Facebook", platform_metrics["Facebook"], "Pessoas únicas", "#1877f2"
-                )
-                + _platform_metric_card(
-                    "Instagram", platform_metrics["Instagram"], "Alcance único", "#a855f7"
-                )
-                + "</div>"
+                + _consolidated_metrics_table(platform_metrics)
                 "<a class='secondary' href='/whatsapp/analytics'>"
                 "📊 Consultar métricas de atendimento WhatsApp</a>"
                 "</section>"
@@ -260,7 +298,16 @@ h2{font-size:18px;margin:0 0 5px}
 .metrics-label{color:#a78bfa}
 .metrics-section>div:first-child h2{font-size:20px;margin:0 0 7px}
 .metrics-intro{color:#94a3b8;font-size:14px;line-height:1.55;margin:0;max-width:850px}
-.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:18px}
+.comparison-wrap{margin-top:18px;overflow-x:auto;background:#111827;border:1px solid #263449;border-radius:13px;padding:15px}
+.comparison-table{width:100%;border-collapse:collapse;min-width:680px;text-align:left}
+.comparison-table caption{text-align:left;color:#f8fafc;font-size:15px;font-weight:700;padding:0 0 12px}
+.comparison-table th,.comparison-table td{padding:12px 10px;border-bottom:1px solid #263449;vertical-align:top}
+.comparison-table thead th{color:#cbd5e1;font-size:12px}
+.comparison-table tbody th{color:#f8fafc;font-size:13px;white-space:nowrap}
+.comparison-table td:nth-child(2){color:#93c5fd;font-weight:700}
+.comparison-table td:nth-child(3){color:#d8b4fe;font-weight:700}
+.comparison-table td:last-child{color:#94a3b8;font-size:12px;line-height:1.45;min-width:230px}
+.comparison-dates{color:#94a3b8;font-size:11px;line-height:1.4;margin:12px 0 0}
 .platform-metrics{background:#111827;border:1px solid #263449;border-top:3px solid var(--metric-accent);border-radius:13px;padding:17px;min-width:0}
 .platform-metrics-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
 .platform-metrics-head h3{font-size:17px;margin:0}
