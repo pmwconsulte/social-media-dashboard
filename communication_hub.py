@@ -9,13 +9,22 @@ from flask import Response, session
 from security_rbac import has_permission, require_permission
 
 
+def _channel_icon(title):
+    icons = {
+        "WhatsApp": """<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.8a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.4-4.7a8.5 8.5 0 1 1 16.1-4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.2 7.8c-.3-.4-.6-.4-.9-.4-.3 0-.6 0-.8.3-.3.3-1 1-1 2.4s1 2.8 1.2 3c.2.2 2 3.2 4.9 4.3 2.4 1 2.9.8 3.4.7.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.1-1.4-.1-.2-.3-.3-.6-.4l-2-.9c-.3-.1-.5-.2-.7.2l-.9 1.1c-.2.2-.3.3-.6.1-.3-.2-1.3-.5-2.5-1.6-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.2-.7l.5-.5c.2-.2.3-.3.4-.5.1-.2 0-.4 0-.6Z" fill="currentColor"/></svg>""",
+        "Facebook Messenger": """<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-5.4 0-9.5 3.9-9.5 9.1 0 2.8 1.3 5.2 3.5 6.8v3.1l3.2-1.8c.9.3 1.8.4 2.8.4 5.4 0 9.5-3.9 9.5-9.1S17.4 2.5 12 2.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m6.8 14.5 4-4.2 2.7 2.1 3.7-2.1-4 4.3-2.7-2.1-3.7 2Z" fill="currentColor"/></svg>""",
+        "Instagram Direct": """<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.5" cy="6.8" r="1.2" fill="currentColor"/></svg>""",
+    }
+    return icons.get(title, "")
+
+
 def _channel_card(title, subtitle, href, accent, description):
     return (
         "<article class='channel' style='--accent:" + accent + "'>"
-        "<div class='channel-head'><span class='channel-mark'>" + title[0] + "</span>"
+        "<div class='channel-head'><span class='channel-mark'>" + _channel_icon(title) + "</span>"
         "<div><h2>" + title + "</h2><p>" + subtitle + "</p></div></div>"
         "<p class='description'>" + description + "</p>"
-        "<a class='open' href='" + href + "'>Abrir caixa de entrada <span aria-hidden='true'>→</span></a>"
+        "<a class='open' href='" + href + "'>Abrir caixa de entrada <span aria-hidden='true'>?</span></a>"
         "</article>"
     )
 
@@ -72,6 +81,7 @@ a{color:#38bdf8;text-decoration:none;font-weight:700}
 .channel{background:#111827;border:1px solid #263449;border-top:3px solid var(--accent);border-radius:15px;padding:21px;min-height:225px;display:flex;flex-direction:column}
 .channel-head{display:flex;align-items:center;gap:13px}
 .channel-mark{width:42px;height:42px;border-radius:12px;background:#1e293b;color:var(--accent);display:grid;place-items:center;font-size:20px;font-weight:800}
+.channel-mark svg{width:25px;height:25px;display:block}
 h2{font-size:18px;margin:0 0 5px}
 .channel-head p{color:#94a3b8;font-size:12px;margin:0}
 .description{color:#cbd5e1;font-size:14px;line-height:1.55;margin:20px 0}
