@@ -1568,7 +1568,7 @@ app.layout = html.Div(
                                     style={"display": "flex", "alignItems": "stretch", "gap": "8px", "flexWrap": "wrap"},
                                 ),
                             ],
-                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0"},
+                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0", "flex": "2 1 620px"},
                         ),
                         html.Div(
                             [
@@ -1592,7 +1592,7 @@ app.layout = html.Div(
                                     style={"display": "flex", "alignItems": "center", "gap": "8px", "flexWrap": "wrap"},
                                 ),
                             ],
-                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0"},
+                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0", "flex": "1 1 360px"},
                         ),
                         html.Div(
                             [
@@ -1620,12 +1620,12 @@ app.layout = html.Div(
                                     style={"display": "flex", "alignItems": "flex-end", "gap": "8px", "flexWrap": "wrap"},
                                 ),
                             ],
-                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0"},
+                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0", "flex": "1 1 270px"},
                         ),
                     ],
                     style={
                         "display": "flex", "alignItems": "stretch",
-                        "justifyContent": "flex-end", "gap": "10px",
+                        "justifyContent": "flex-start", "gap": "10px",
                         "flex": "1 1 100%", "flexWrap": "wrap", "minWidth": "0",
                     },
                 ),
