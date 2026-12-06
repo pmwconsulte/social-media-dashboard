@@ -1543,23 +1543,6 @@ app.layout = html.Div(
                                 html.Div(
                                     [
                                         html.A(
-                                            [html.Div("💬 WhatsApp", style={"fontWeight": "700"}), html.Div("WhatsApp Business Platform · Caixa de Entrada", style={"fontSize": "11px", "opacity": "0.9", "marginTop": "3px"})],
-                                            id="botao-whatsapp-inbox", href="/whatsapp/inbox",
-                                            title="Abrir a caixa de entrada do WhatsApp Business",
-                                            style={"display": "inline-block", "padding": "9px 14px", "borderRadius": "9px", "background": "#15803d", "color": "white", "textDecoration": "none", "fontWeight": "700", "fontSize": "13px", "cursor": "pointer"},
-                                        ),
-                                        html.A(
-                                            [html.Div("💬 Facebook Messenger", style={"fontWeight": "700"}), html.Div("Facebook · Caixa de Entrada", style={"fontSize": "11px", "opacity": "0.9", "marginTop": "3px"})],
-                                            id="botao-facebook-messenger-inbox", href="/facebook/messenger/inbox",
-                                            title="Abrir a caixa de entrada do Facebook Messenger",
-                                            style={"display": "inline-block", "padding": "9px 14px", "borderRadius": "9px", "background": "#1877F2", "color": "white", "textDecoration": "none", "fontWeight": "700", "fontSize": "13px", "cursor": "pointer"},
-                                        ),
-                                        html.A(
-                                            "💬 Mensagens Instagram", id="botao-mensagens", href="/instagram/inbox",
-                                            title="Abrir a caixa de entrada do Instagram Direct",
-                                            style={"display": "inline-block", "padding": "9px 14px", "borderRadius": "9px", "background": "#0f766e", "color": "white", "textDecoration": "none", "fontWeight": "700", "fontSize": "13px"},
-                                        ),
-                                        html.A(
                                             "💬 Centro de Comunicação", id="botao-comunicacao", href="/comunicacao",
                                             title="Abrir a área central de comunicação",
                                             style={"display": "inline-block", "padding": "9px 14px", "borderRadius": "9px", "background": "#0f766e", "color": "white", "textDecoration": "none", "fontWeight": "700", "fontSize": "13px"},
@@ -1568,7 +1551,7 @@ app.layout = html.Div(
                                     style={"display": "flex", "alignItems": "stretch", "gap": "8px", "flexWrap": "wrap"},
                                 ),
                             ],
-                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0", "flex": "2 1 620px"},
+                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0", "flex": "1 1 260px"},
                         ),
                         html.Div(
                             [
