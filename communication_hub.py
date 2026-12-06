@@ -178,7 +178,7 @@ def _consolidated_metrics_table(metrics):
             "Visualizações",
             facebook.get("views"),
             instagram.get("views"),
-            "Valores nativos de cada plataforma; apresentados lado a lado, sem total conjunto.",
+            "As definições de visualização são próprias de cada plataforma; interpretar separadamente, sem comparação directa ou total conjunto.",
         ),
         (
             "Audiência",
