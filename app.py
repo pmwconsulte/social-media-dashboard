@@ -1607,9 +1607,10 @@ app.layout = html.Div(
                         ),
                     ],
                     style={
-                        "display": "flex", "alignItems": "stretch",
-                        "justifyContent": "flex-start", "gap": "10px",
-                        "flex": "1 1 100%", "flexWrap": "wrap", "minWidth": "0",
+                        "display": "grid",
+                        "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
+                        "alignItems": "stretch", "gap": "10px",
+                        "width": "100%", "minWidth": "0",
                     },
                 ),
             ],
