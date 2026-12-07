@@ -519,13 +519,13 @@ PUBLIC_HOME_PAGE = """<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PMW Social Media Dashboard AI | Análise de Redes Sociais</title>
-  <meta name="description" content="Acompanhe métricas de redes sociais, crescimento, alcance e envolvimento num dashboard com indicadores e apoio de inteligência artificial.">
+  <title>PMW Social Media Dashboard AI | Comunicação e Inteligência Social</title>
+  <meta name="description" content="Centralize conversas do WhatsApp, Facebook Messenger e Instagram; acompanhe métricas, desempenho e recomendações com inteligência artificial.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://social-media-dashboard-s0i4.onrender.com/home">
   <meta property="og:type" content="website">
   <meta property="og:title" content="PMW Social Media Dashboard AI">
-  <meta property="og:description" content="Métricas, tendências e relatórios de redes sociais num único dashboard com apoio de IA.">
+  <meta property="og:description" content="Comunicação centralizada, métricas e inteligência para gerir as suas redes sociais num único ambiente.">
   <meta property="og:url" content="https://social-media-dashboard-s0i4.onrender.com/home">
   <meta name="theme-color" content="#020617">
   <style>
@@ -565,9 +565,9 @@ PUBLIC_HOME_PAGE = """<!doctype html>
   <section class="hero">
     <div class="hero-layout">
       <div class="hero-copy">
-        <div class="eyebrow">Analytics • Métricas • Inteligência Artificial</div>
-        <h1>Acompanhe as suas redes sociais. Decida com inteligência.</h1>
-        <p>Transforme métricas em decisões estratégicas. Analise o desempenho, acompanhe tendências e descubra oportunidades para impulsionar os resultados do seu negócio — com indicadores claros e apoio de inteligência artificial.</p>
+        <div class="eyebrow">Comunicação • Métricas • Inteligência Artificial</div>
+        <h1>Comunicação centralizada. Inteligência para decidir.</h1>
+        <p>Centralize as conversas do WhatsApp, Facebook Messenger e Instagram num único Centro de Comunicação. Acompanhe o desempenho das suas redes sociais, analise métricas e descubra oportunidades com apoio de inteligência artificial.</p>
         <div class="actions">
           <a class="btn" href="/signup">Começar o trial de 30 dias</a>
           <a class="btn secondary" href="/login">Já tenho uma conta</a>
@@ -576,7 +576,8 @@ PUBLIC_HOME_PAGE = """<!doctype html>
       </div>
       <aside class="hero-visual" aria-label="Funcionalidades da plataforma">
         <div class="visual-kicker">PMW Social Media Intelligence</div>
-        <div class="visual-title">Dados organizados. Decisões mais informadas.</div>
+        <div class="visual-title">Converse, acompanhe e decida num só lugar.</div>
+        <div class="visual-row"><span class="visual-icon">☏</span><div><strong>Centro de Comunicação</strong><small>Consulte conversas do WhatsApp, Facebook Messenger e Instagram num único ambiente.</small></div></div>
         <div class="visual-row"><span class="visual-icon">↗</span><div><strong>Métricas oficiais</strong><small>Acompanhe alcance, seguidores e envolvimento com base nos dados disponíveis.</small></div></div>
         <div class="visual-row"><span class="visual-icon">✦</span><div><strong>Análise com IA</strong><small>Alertas e recomendações para apoiar a leitura do desempenho.</small></div></div>
         <div class="visual-row"><span class="visual-icon">▤</span><div><strong>Relatórios executivos</strong><small>Consulte o relatório no dashboard e exporte-o em PDF.</small></div></div>
@@ -595,17 +596,18 @@ PUBLIC_HOME_PAGE = """<!doctype html>
     </div>
   </section>
   <section class="section">
-    <h2>O que pode acompanhar</h2>
-    <p class="intro">Uma visão organizada para ajudar a compreender o desempenho, identificar alterações e orientar os próximos passos.</p>
+    <h2>Comunicação e desempenho numa única plataforma</h2>
+    <p class="intro">Centralize o relacionamento com o público e acompanhe os resultados das suas redes sociais, mantendo cada canal e as suas métricas identificados.</p>
     <div class="grid">
+      <article class="card"><div class="symbol">💬</div><h3>Centro de Comunicação</h3><p>Centralize as conversas do WhatsApp, Facebook Messenger e Instagram Direct num único ponto de acesso, respeitando as permissões e integrações de cada canal.</p></article>
       <article class="card"><div class="symbol">📈</div><h3>Métricas num só lugar</h3><p>Visualize seguidores, alcance, impressões, visualizações do perfil, cliques e taxa de envolvimento quando esses dados estiverem disponíveis.</p></article>
       <article class="card"><div class="symbol">🤖</div><h3>Apoio de inteligência artificial</h3><p>Consulte alertas, recomendações e um relatório executivo gerados a partir dos dados disponíveis no dashboard.</p></article>
       <article class="card"><div class="symbol">🔐</div><h3>Privacidade e controlo</h3><p>O acesso ao dashboard exige autenticação. A ligação ao Instagram é feita através do processo oficial de autorização; a PMW não precisa de receber a palavra-passe do Instagram. Os indicadores apresentados dependem das permissões concedidas e da disponibilidade da API.</p></article>
     </div>
   </section>
   <section class="cta">
-    <h2>Experimente uma forma mais inteligente de acompanhar as suas redes sociais.</h2>
-    <p class="intro">Comece com o período de experiência de 30 dias e descubra como os indicadores, alertas e recomendações podem apoiar a sua análise. A disponibilidade de cada métrica depende da rede social, das permissões e dos dados recebidos.</p>
+    <h2>Centralize a comunicação. Compreenda o desempenho. Decida melhor.</h2>
+    <p class="intro">Comece com o período de experiência de 30 dias e explore o Centro de Comunicação, as métricas e as recomendações com IA. A disponibilidade de cada canal e indicador depende das integrações, permissões e dados recebidos.</p>
     <div class="actions"><a class="btn" href="/signup">Experimentar gratuitamente por 30 dias</a><a class="btn secondary" href="/login">Já tenho uma conta</a></div>
     <p class="microcopy">Sem promessas de resultados automáticos: a plataforma ajuda a interpretar dados para apoiar decisões mais informadas. Consulte os detalhes do plano antes de subscrever.</p>
   </section>

@@ -1242,23 +1242,28 @@ LOGIN_PAGE = """
             </div>
         </section>
         <section class="value-section" aria-label="Vantagens do PMW Dashboard AI">
-            <h2 class="value-heading" data-i18n="valueHeading">Acompanhe as suas redes sociais. Decida com inteligência.</h2>
-            <p class="value-lead" data-i18n="valueLead">Transforme métricas em decisões estratégicas. Analise o desempenho, acompanhe tendências e descubra oportunidades para impulsionar os resultados do seu negócio.</p>
+            <h2 class="value-heading" data-i18n="valueHeading">Comunicação centralizada. Inteligência para decidir.</h2>
+            <p class="value-lead" data-i18n="valueLead">Centralize as conversas do WhatsApp, Facebook Messenger e Instagram num único Centro de Comunicação. Acompanhe também o desempenho das suas redes sociais e tome decisões com apoio de inteligência artificial.</p>
             <div class="feature-grid">
                 <article class="feature-card">
+                    <span class="feature-icon" aria-hidden="true">☏</span>
+                    <h3 class="feature-title" data-i18n="feature1Title">Centro de Comunicação</h3>
+                    <p class="feature-copy" data-i18n="feature1Copy">Consulte conversas do WhatsApp, Facebook Messenger e Instagram Direct num único ambiente.</p>
+                </article>
+                <article class="feature-card">
                     <span class="feature-icon" aria-hidden="true">↗</span>
-                    <h3 class="feature-title" data-i18n="feature1Title">Métricas organizadas</h3>
-                    <p class="feature-copy" data-i18n="feature1Copy">Acompanhe seguidores, alcance e envolvimento num só espaço.</p>
+                    <h3 class="feature-title" data-i18n="feature2Title">Métricas e desempenho</h3>
+                    <p class="feature-copy" data-i18n="feature2Copy">Acompanhe seguidores, alcance e envolvimento com base nos dados disponíveis.</p>
                 </article>
                 <article class="feature-card">
                     <span class="feature-icon" aria-hidden="true">✦</span>
-                    <h3 class="feature-title" data-i18n="feature2Title">Inteligência artificial</h3>
-                    <p class="feature-copy" data-i18n="feature2Copy">Consulte alertas, recomendações e relatórios com base nos dados disponíveis.</p>
+                    <h3 class="feature-title" data-i18n="feature3Title">Inteligência artificial</h3>
+                    <p class="feature-copy" data-i18n="feature3Copy">Consulte alertas, recomendações e relatórios para apoiar as suas decisões.</p>
                 </article>
                 <article class="feature-card">
                     <span class="feature-icon" aria-hidden="true">⌁</span>
-                    <h3 class="feature-title" data-i18n="feature3Title">Área de trabalho protegida</h3>
-                    <p class="feature-copy" data-i18n="feature3Copy">Aceda ao dashboard e aos dados autorizados através da sua conta.</p>
+                    <h3 class="feature-title" data-i18n="feature4Title">Área de trabalho protegida</h3>
+                    <p class="feature-copy" data-i18n="feature4Copy">Aceda aos canais e dados autorizados através da sua conta.</p>
                 </article>
             </div>
         </section>
@@ -1268,8 +1273,8 @@ LOGIN_PAGE = """
     <script nonce="{{ csp_nonce }}">
     (function () {
         const translations = {
-            pt: { languageLabel:"Idioma / Language", backHome:"← Voltar à página inicial", createAccount:"Criar conta / Continuar", slogan:"Transforme os Seus Dados em Oportunidades de Negócio", welcome:"Bem-vindo de volta", title:"Entrar na plataforma", intro:"Introduza as suas credenciais para aceder ao seu dashboard.", usernameLabel:"Email ou nome de utilizador", usernamePlaceholder:"O seu email ou utilizador", passwordLabel:"Palavra-passe", passwordPlaceholder:"Introduza a sua palavra-passe", submit:"Entrar com segurança", signupPrompt:"Ainda não tem conta?", signupLink:"Experimente gratuitamente durante 30 dias", security:"Acesso reservado a utilizadores autenticados", valueHeading:"Acompanhe as suas redes sociais. Decida com inteligência.", valueLead:"Transforme métricas em decisões estratégicas. Analise o desempenho, acompanhe tendências e descubra oportunidades para impulsionar os resultados do seu negócio.", feature1Title:"Métricas organizadas", feature1Copy:"Acompanhe seguidores, alcance e envolvimento num só espaço.", feature2Title:"Inteligência artificial", feature2Copy:"Consulte alertas, recomendações e relatórios com base nos dados disponíveis.", feature3Title:"Área de trabalho protegida", feature3Copy:"Aceda ao dashboard e aos dados autorizados através da sua conta." },
-            en: { languageLabel:"Language / Idioma", backHome:"← Back to home page", createAccount:"Create account / Continue", slogan:"Turn Your Data into Business Opportunities", welcome:"Welcome back", title:"Sign in to the platform", intro:"Enter your credentials to access your dashboard.", usernameLabel:"Email or username", usernamePlaceholder:"Your email or username", passwordLabel:"Password", passwordPlaceholder:"Enter your password", submit:"Sign in securely", signupPrompt:"Don’t have an account yet?", signupLink:"Try it free for 30 days", security:"Access reserved for authenticated users", valueHeading:"Track your social media. Make smarter decisions.", valueLead:"Turn metrics into strategic decisions. Analyse performance, follow trends, and discover opportunities to improve your business results.", feature1Title:"Organised metrics", feature1Copy:"Track followers, reach, and engagement in one place.", feature2Title:"Artificial intelligence", feature2Copy:"Review alerts, recommendations, and reports based on available data.", feature3Title:"Protected workspace", feature3Copy:"Access your dashboard and authorised data through your account." }
+            pt: { languageLabel:"Idioma / Language", backHome:"← Voltar à página inicial", createAccount:"Criar conta / Continuar", slogan:"Transforme os Seus Dados em Oportunidades de Negócio", welcome:"Bem-vindo de volta", title:"Entrar na plataforma", intro:"Introduza as suas credenciais para aceder ao seu dashboard.", usernameLabel:"Email ou nome de utilizador", usernamePlaceholder:"O seu email ou utilizador", passwordLabel:"Palavra-passe", passwordPlaceholder:"Introduza a sua palavra-passe", submit:"Entrar com segurança", signupPrompt:"Ainda não tem conta?", signupLink:"Experimente gratuitamente durante 30 dias", security:"Acesso reservado a utilizadores autenticados", valueHeading:"Comunicação centralizada. Inteligência para decidir.", valueLead:"Centralize as conversas do WhatsApp, Facebook Messenger e Instagram num único Centro de Comunicação. Acompanhe também o desempenho das suas redes sociais e tome decisões com apoio de inteligência artificial.", feature1Title:"Centro de Comunicação", feature1Copy:"Consulte conversas do WhatsApp, Facebook Messenger e Instagram Direct num único ambiente.", feature2Title:"Métricas e desempenho", feature2Copy:"Acompanhe seguidores, alcance e envolvimento com base nos dados disponíveis.", feature3Title:"Inteligência artificial", feature3Copy:"Consulte alertas, recomendações e relatórios para apoiar as suas decisões.", feature4Title:"Área de trabalho protegida", feature4Copy:"Aceda aos canais e dados autorizados através da sua conta." },
+            en: { languageLabel:"Language / Idioma", backHome:"← Back to home page", createAccount:"Create account / Continue", slogan:"Turn Your Data into Business Opportunities", welcome:"Welcome back", title:"Sign in to the platform", intro:"Enter your credentials to access your dashboard.", usernameLabel:"Email or username", usernamePlaceholder:"Your email or username", passwordLabel:"Password", passwordPlaceholder:"Enter your password", submit:"Sign in securely", signupPrompt:"Don’t have an account yet?", signupLink:"Try it free for 30 days", security:"Access reserved for authenticated users", valueHeading:"Centralised communication. Intelligence to make decisions.", valueLead:"Bring WhatsApp, Facebook Messenger and Instagram conversations together in one Communication Centre. Also monitor social media performance and make informed decisions with AI support.", feature1Title:"Communication Centre", feature1Copy:"Access WhatsApp, Facebook Messenger and Instagram Direct conversations in one workspace.", feature2Title:"Metrics and performance", feature2Copy:"Track followers, reach and engagement based on available data.", feature3Title:"Artificial intelligence", feature3Copy:"Review alerts, recommendations and reports to support your decisions.", feature4Title:"Protected workspace", feature4Copy:"Access authorised channels and data through your account." }
         };
         const selector = document.getElementById("login-language");
         function setLanguage(language) {
