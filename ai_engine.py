@@ -491,7 +491,7 @@ def gerar_relatorio_executivo(df):
         f"Crescimento de seguidores no período: {crescimento:.2f}%" if crescimento is not None else "Crescimento de seguidores: A reunir histórico",
         "",
         "ANÁLISE INTELIGENTE",
-        f"Dias válidos para o Score IA: {dias_validos_score}/14",
+        f"Dias válidos para o Score IA: {dias_validos_score} (mínimo para cálculo: 7; referência de estabilidade: 14)",
         (
             f"Score IA: {score}/100 — {classificacao} (calculado com {dias_validos_score} dias válidos)"
             if score is not None
