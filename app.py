@@ -1081,10 +1081,10 @@ def carregar_insights_28d():
             session.get("workspace_slug") if has_request_context() else None
         ) or os.getenv("DEFAULT_WORKSPACE_SLUG", "pmw-default")
         query = """
-            SELECT SUM(reach), SUM(views), SUM(interactions)
+            SELECT SUM(reach), SUM(views), SUM(interactions), MAX(snapshot_date)
             FROM (
                 SELECT DISTINCT ON (m.social_account_id)
-                    m.social_account_id, m.reach, m.views, m.interactions
+                    m.social_account_id, m.reach, m.views, m.interactions, m.snapshot_date
                 FROM instagram_insights_28d m
                 INNER JOIN social_accounts sa ON sa.id = m.social_account_id
                 INNER JOIN workspaces w ON w.id = sa.workspace_id
@@ -1101,6 +1101,7 @@ def carregar_insights_28d():
             "reach": int(row[0]) if row and row[0] is not None else None,
             "views": int(row[1]) if row and row[1] is not None else None,
             "interactions": int(row[2]) if row and row[2] is not None else None,
+            "snapshot_date": row[3].isoformat() if row and row[3] else None,
         }
         print(
             "[INSIGHTS 28D DEBUG] "
@@ -1112,7 +1113,7 @@ def carregar_insights_28d():
             "[DATABASE] Não foi possível carregar Insights de 28 dias: "
             f"{type(erro).__name__}."
         )
-        return {"reach": None, "views": None, "interactions": None}
+        return {"reach": None, "views": None, "interactions": None, "snapshot_date": None}
     finally:
         if conn:
             conn.close()
@@ -1253,7 +1254,7 @@ EN_TRANSLATIONS = {
     "Analytics • Métricas • IA": "Analytics • Metrics • AI",
     "Transforme os Seus Dados em Oportunidades de Negócio": "Turn Your Data into Business Opportunities",
     "🔗 Conectar Redes": "🔗 Connect Social Accounts", "💬 Mensagens": "💬 Messages", "💳 Plano": "💳 Plan", "🚪 Logout": "🚪 Log out",
-    "Seguidores": "Followers", "Alcance": "Reach", "Taxa de interação": "Engagement rate",
+    "Seguidores": "Followers", "Alcance": "Reach", "Alcance diário mais recente": "Most recent daily reach", "Taxa de interação": "Engagement rate",
     "Crescimento": "Growth", "Score IA": "AI Score",
     "📆 Instagram — resumo oficial dos últimos 28 dias": "📆 Instagram — official summary for the last 28 days",
     "📆 Facebook — resumo oficial dos últimos 28 dias": "📆 Facebook — official summary for the last 28 days",
@@ -1625,7 +1626,7 @@ app.layout = html.Div(
         html.Div(
             [
                 criar_kpi(numero(kpis_iniciais["seguidores"]), "Seguidores", COLORS["primary"], "kpi-seguidores", "label-seguidores"),
-                criar_kpi(numero(kpis_iniciais["alcance"]), "Alcance", COLORS["success"], "kpi-alcance", "label-alcance"),
+                criar_kpi(numero(kpis_iniciais["alcance"]), "Alcance diário mais recente", COLORS["success"], "kpi-alcance", "label-alcance"),
                 criar_kpi(percentual(kpis_iniciais["engajamento"]), "Taxa de interação (28 dias)", COLORS["warning"], "kpi-engajamento", "label-engajamento"),
                 criar_kpi(percentual(kpis_iniciais["crescimento"]), "Crescimento", COLORS["purple"], "kpi-crescimento", "label-crescimento"),
                 criar_kpi(f'{kpis_iniciais["score"]}/100' if kpis_iniciais["score"] is not None else "N/D", "Score IA*", COLORS["danger"], "kpi-score", "label-score"),
@@ -1635,8 +1636,13 @@ app.layout = html.Div(
                 "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))",
                 "gap": "15px",
                 "width": "100%",
-                "marginBottom": "25px",
+                "marginBottom": "8px",
             },
+        ),
+        html.P(
+            id="nota-referencia-kpis",
+            children="As datas de referência dos indicadores serão apresentadas após a sincronização.",
+            style={"color": COLORS["muted"], "fontSize": "12px", "margin": "0 0 20px"},
         ),
 
         html.Div(
@@ -2003,6 +2009,7 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
         Output("kpi-engajamento", "children"),
         Output("kpi-crescimento", "children"),
         Output("kpi-score", "children"),
+        Output("nota-referencia-kpis", "children"),
         Output("alerta-ia", "children"),
         Output("recomendacao-ia", "children"),
         Output("relatorio-ia", "children"),
@@ -2160,7 +2167,9 @@ def atualizar(plataforma, periodo_insights, idioma="pt"):
 
     if dados.empty:
         vazio = grafico_sem_dados("Sem dados")
-        insights_28d = carregar_insights_28d() if is_instagram else carregar_insights_facebook(28) if is_facebook else {"reach": None, "views": None, "interactions": None}
+        insights_28d = carregar_insights_28d() if is_instagram else carregar_insights_facebook(28) if is_facebook else {"reach": None, "views": None, "interactions": None, "snapshot_date": None}
+        if insights_28d.get("snapshot_date"):
+            descricao_28d += f" Última sincronização: {insights_28d['snapshot_date']}."
         cards_28d = [
             criar_kpi(numero(insights_28d["reach"]), "Alcance (28 dias)" if is_instagram else "Pessoas únicas (28 dias)", COLORS["success"], "kpi-alcance-28d"),
             criar_kpi(numero(insights_28d["views"]), "Visualizações (28 dias)", COLORS["primary"], "kpi-views-28d"),
@@ -2183,7 +2192,7 @@ def atualizar(plataforma, periodo_insights, idioma="pt"):
             "💳 Plano",
             "🚪 Logout",
             "Seguidores",
-            "Alcance",
+            "Alcance diário mais recente",
             "Taxa de interação (28 dias)",
             "Crescimento",
             "Score IA*",
@@ -2216,6 +2225,7 @@ def atualizar(plataforma, periodo_insights, idioma="pt"):
             percentual(engajamento_28d),
             "N/D",
             "N/D",
+            "Seguidores e alcance diário: sem histórico diário disponível. A taxa de interação usa o snapshot oficial de 28 dias.",
             "⚠️ Existem Insights agregados, mas ainda não há histórico diário suficiente para avaliar tendências.",
             "💡 Continue a sincronizar diariamente para calcular crescimento e um Score IA fiável.",
             "Relatório indisponível: existem métricas agregadas dos últimos 28 dias, mas não há histórico diário suficiente para análise temporal.",
@@ -2226,7 +2236,21 @@ def atualizar(plataforma, periodo_insights, idioma="pt"):
         ), idioma)
 
     kpis = calcular_kpis(dados)
-    insights_28d = carregar_insights_28d() if is_instagram else carregar_insights_facebook(28) if is_facebook else {"reach": None, "views": None, "interactions": None}
+    data_seguidores = dados.loc[
+        pd.to_numeric(dados["seguidores"], errors="coerce").notna(), "data"
+    ].max()
+    data_alcance_diario = dados.loc[
+        pd.to_numeric(dados["alcance"], errors="coerce") > 0, "data"
+    ].max()
+    fmt_data_ref = lambda value: value.strftime("%d/%m/%Y") if pd.notna(value) else "N/D"
+    nota_referencia_kpis = (
+        f"Seguidores: último registo em {fmt_data_ref(data_seguidores)}. "
+        f"Alcance diário mais recente: {fmt_data_ref(data_alcance_diario)}. "
+        "A taxa de interação usa o total oficial dos últimos 28 dias."
+    )
+    insights_28d = carregar_insights_28d() if is_instagram else carregar_insights_facebook(28) if is_facebook else {"reach": None, "views": None, "interactions": None, "snapshot_date": None}
+    if insights_28d.get("snapshot_date"):
+        descricao_28d += f" Última sincronização: {insights_28d['snapshot_date']}."
 
     # Os cards principais de alcance e taxa de interação usam o snapshot da
     # API dos últimos 28 dias. A taxa é interações/alcance agregados, não a
@@ -2238,9 +2262,8 @@ def atualizar(plataforma, periodo_insights, idioma="pt"):
         if alcance_28d is not None and alcance_28d > 0 and interacoes_28d is not None
         else None
     )
-    if alcance_28d is not None:
-        kpis["alcance"] = alcance_28d
-        kpis["engajamento"] = engajamento_28d
+    # O alcance principal permanece diário; a taxa de interação usa os totais oficiais de 28 dias.
+    kpis["engajamento"] = engajamento_28d
 
     # O Score IA segue exatamente o critério de calcular_score():
     # pelo menos 7 datas distintas com seguidores e taxa de interação válidos.
@@ -2381,7 +2404,7 @@ def atualizar(plataforma, periodo_insights, idioma="pt"):
         "💳 Plano",
         "🚪 Logout",
         "Seguidores",
-        "Alcance",
+        "Alcance diário mais recente",
         "Taxa de interação (28 dias)",
         "Crescimento",
         "Score IA*",
@@ -2414,6 +2437,7 @@ def atualizar(plataforma, periodo_insights, idioma="pt"):
         percentual(kpis["engajamento"]),
         percentual(kpis["crescimento"]),
         f'{kpis["score"]}/100*' if kpis["score"] is not None and dados["data"].nunique() < 2 else (f'{kpis["score"]}/100' if kpis["score"] is not None else "N/D"),
+        nota_referencia_kpis,
         str(alerta),
         str(recomendacao),
         str(relatorio),
