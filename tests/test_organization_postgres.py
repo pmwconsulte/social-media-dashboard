@@ -18,6 +18,7 @@ MIGRATIONS = (
     ROOT / "migrations" / "20261126_001_organization_foundation.sql",
     ROOT / "migrations" / "20261126_002_organization_memberships.sql",
     ROOT / "migrations" / "20261126_003_primary_organization_owner.sql",
+    ROOT / "migrations" / "20261211_004_organization_lifecycle.sql",
 )
 DATABASE_ENV = "ORGANIZATION_TEST_DATABASE_URL"
 EXPECTED_DATABASE = "organization_test"
@@ -158,14 +159,23 @@ def create_workspace(conn, organization_id: str):
 
 def create_role(conn, organization_id: str, role_key: str = "owner"):
     role_id = str(uuid4())
+    system_roles = {
+        "owner",
+        "admin",
+        "billing_manager",
+        "manager",
+        "member",
+    }
+    is_system = role_key in system_roles
+
     with conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO organization_roles
                 (id, organization_id, role_key, display_name, is_system)
-            VALUES (%s, %s, %s, %s, TRUE)
+            VALUES (%s, %s, %s, %s, %s)
             """,
-            (role_id, organization_id, role_key, role_key.title()),
+            (role_id, organization_id, role_key, role_key.title(), is_system),
         )
     return role_id
 
