@@ -107,10 +107,12 @@ def can_access_workspace_membership(
 
 
 def ensure_system_organization_roles(conn, organization_id):
-    """Create protected preset roles and grant their baseline permissions.
+    """Create protected preset roles without storing mutable permissions.
 
-    This function is explicit and caller-invoked; it is never run at import or
-    application startup. The caller owns commit/rollback and connection scope.
+    System-role permissions are defined exclusively in
+    ORGANIZATION_ROLE_PERMISSIONS. This function is explicit and
+    caller-invoked; it is never run at import or application startup.
+    The caller owns commit/rollback and connection scope.
     """
     role_ids = {}
     with conn.cursor() as cur:
@@ -133,20 +135,14 @@ def ensure_system_organization_roles(conn, organization_id):
                     (str(organization_id), role_key),
                 )
                 row = cur.fetchone()
+
             if not row or row[1] is not True:
                 raise RuntimeError(
                     "Protected organization role is missing or marked as custom."
                 )
-            role_id = row[0]
-            role_ids[role_key] = role_id
-            for permission in sorted(ORGANIZATION_ROLE_PERMISSIONS[role_key]):
-                cur.execute(
-                    """INSERT INTO organization_role_permissions
-                           (role_id, permission_key)
-                       VALUES (%s, %s)
-                       ON CONFLICT (role_id, permission_key) DO NOTHING""",
-                    (role_id, permission),
-                )
+
+            role_ids[role_key] = row[0]
+
     return role_ids
 
 
@@ -189,14 +185,16 @@ def user_has_organization_permission(conn, user_id, organization_id, permission)
 
 
 def user_has_workspace_permission(conn, user_id, workspace_id, permission):
-    """Require active org + workspace memberships before checking legacy RBAC.
+    """Require an active organization and both active memberships.
 
-    This is an opt-in authorization primitive. Existing routes are not switched
-    to it automatically; route-by-route integration requires a separate review.
+    Organization lifecycle status is checked before workspace RBAC.
+    Unknown, missing or non-active organization states fail closed.
+    The caller owns transaction and connection lifecycle.
     """
     with conn.cursor() as cur:
         cur.execute(
             """SELECT w.organization_id,
+                      o.status,
                       om.is_active,
                       wm.is_active,
                       wm.role_key,
@@ -207,6 +205,8 @@ def user_has_workspace_permission(conn, user_id, workspace_id, permission):
                           ARRAY[]::VARCHAR[]
                       )
                FROM workspaces w
+               JOIN public.organizations o
+                 ON o.id = w.organization_id
                JOIN organization_memberships om
                  ON om.organization_id = w.organization_id
                 AND om.user_id = %s
@@ -220,7 +220,8 @@ def user_has_workspace_permission(conn, user_id, workspace_id, permission):
                 AND wm.organization_id = w.organization_id
                 AND wm.user_id = om.user_id
                WHERE w.id = %s
-               GROUP BY w.organization_id, om.is_active, wm.is_active,
+               GROUP BY w.organization_id, o.status,
+                        om.is_active, wm.is_active,
                         wm.role_key, r.role_key
                LIMIT 1""",
             (str(user_id), str(workspace_id)),
@@ -229,20 +230,27 @@ def user_has_workspace_permission(conn, user_id, workspace_id, permission):
 
     if not row:
         return False
+
     (
         _organization_id,
+        organization_status,
         organization_active,
         workspace_active,
         workspace_role,
         organization_role,
         organization_permissions,
     ) = row
+
+    if organization_status != "active":
+        return False
+
     if not has_organization_permission(
         organization_role,
         "workspace.list",
         custom_permissions=frozenset(organization_permissions or ()),
     ):
         return False
+
     return can_access_workspace_membership(
         organization_membership_active=organization_active,
         workspace_membership_active=workspace_active,

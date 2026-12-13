@@ -28,7 +28,7 @@ class OrganizationMigrationContractTests(unittest.TestCase):
         self.assertIn("commit;", self.sql)
 
     def test_organizations_table_has_uuid_identity_and_unique_slug(self):
-        self.assertIn("create table if not exists organizations", self.sql)
+        self.assertIn("create table if not exists public.organizations", self.sql)
         self.assertIn("id uuid primary key", self.sql)
         self.assertIn("slug varchar(255) not null unique", self.sql)
 
@@ -51,7 +51,7 @@ class OrganizationMigrationContractTests(unittest.TestCase):
         self.assertNotIn("drop table workspaces", self.sql)
 
     def test_workspace_foreign_key_prevents_organization_deletion(self):
-        self.assertIn("references organizations(id)", self.sql)
+        self.assertIn("references public.organizations(id)", self.sql)
         self.assertIn("on delete restrict", self.sql)
 
     def test_migration_does_not_move_existing_billing_or_memberships(self):
@@ -61,13 +61,13 @@ class OrganizationMigrationContractTests(unittest.TestCase):
         self.assertNotIn("update users", self.sql)
 
     def test_rollback_refuses_to_drop_existing_organization_data(self):
-        self.assertIn("if exists (select 1 from organizations)", self.rollback_sql)
+        self.assertIn("if exists (select 1 from public.organizations)", self.rollback_sql)
         self.assertIn("where organization_id is not null", self.rollback_sql)
         self.assertIn("rollback blocked", self.rollback_sql)
 
     def test_rollback_does_not_drop_existing_tenant_data(self):
         self.assertIn("drop column if exists organization_id", self.rollback_sql)
-        self.assertIn("drop table if exists organizations", self.rollback_sql)
+        self.assertIn("drop table if exists public.organizations", self.rollback_sql)
         self.assertNotIn("drop table workspaces", self.rollback_sql)
         self.assertNotIn("delete from users", self.rollback_sql)
         self.assertNotIn("delete from social_accounts", self.rollback_sql)

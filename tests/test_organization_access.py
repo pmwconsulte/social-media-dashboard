@@ -153,7 +153,7 @@ class OrganizationAccessQueryTests(unittest.TestCase):
     def test_workspace_access_checks_organization_workspace_and_legacy_roles(self):
         from organization_access import user_has_workspace_permission
         conn = _FakeConnection((
-            "org-id", True, True, "viewer", "member", []
+            "org-id", "active", True, True, "viewer", "member", []
         ))
         self.assertTrue(
             user_has_workspace_permission(
@@ -169,13 +169,36 @@ class OrganizationAccessQueryTests(unittest.TestCase):
     def test_workspace_access_requires_organization_workspace_list_permission(self):
         from organization_access import user_has_workspace_permission
         conn = _FakeConnection((
-            "org-id", True, True, "owner", "custom_restricted", []
+            "org-id", "active", True, True, "owner", "custom_restricted", []
         ))
         self.assertFalse(
             user_has_workspace_permission(
                 conn, "user-id", "workspace-id", "analytics.read"
             )
         )
+
+
+    def test_workspace_access_denies_non_active_organizations(self):
+        from organization_access import user_has_workspace_permission
+
+        blocked_statuses = (
+            "suspended",
+            "closing",
+            "closed",
+            None,
+            "unknown",
+        )
+
+        for status in blocked_statuses:
+            with self.subTest(organization_status=status):
+                conn = _FakeConnection((
+                    "org-id", status, True, True, "owner", "owner", []
+                ))
+                self.assertFalse(
+                    user_has_workspace_permission(
+                        conn, "user-id", "workspace-id", "analytics.read"
+                    )
+                )
 
 
 if __name__ == "__main__":

@@ -5,11 +5,11 @@
 
 BEGIN;
 
-ALTER TABLE organization_memberships
+ALTER TABLE public.organization_memberships
     ADD COLUMN IF NOT EXISTS is_primary_owner BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_organization_single_primary_owner
-    ON organization_memberships(organization_id)
+    ON public.organization_memberships(organization_id)
     WHERE is_primary_owner = TRUE;
 
 COMMIT;
