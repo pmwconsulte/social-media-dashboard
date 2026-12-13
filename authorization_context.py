@@ -111,6 +111,9 @@ def resolve_authorization_context(
                        JOIN organization_memberships om
                          ON om.user_id = u.id
                         AND om.organization_id = %s
+                       JOIN public.organizations o
+                         ON o.id = om.organization_id
+                        AND o.status = 'active'
                        JOIN organization_roles r
                          ON r.id = om.role_id
                         AND r.organization_id = om.organization_id
@@ -154,6 +157,9 @@ def resolve_authorization_context(
                    FROM users u
                    JOIN workspaces w
                      ON w.id = %s
+                   JOIN public.organizations o
+                     ON o.id = w.organization_id
+                    AND o.status = 'active'
                    LEFT JOIN organization_memberships om
                      ON om.user_id = u.id
                     AND om.organization_id = w.organization_id

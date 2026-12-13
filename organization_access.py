@@ -161,6 +161,9 @@ def user_has_organization_permission(conn, user_id, organization_id, permission)
                           ARRAY[]::VARCHAR[]
                       )
                FROM organization_memberships m
+               JOIN public.organizations o
+                 ON o.id = m.organization_id
+                AND o.status = 'active'
                JOIN organization_roles r
                  ON r.id = m.role_id
                 AND r.organization_id = m.organization_id
