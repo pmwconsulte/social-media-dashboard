@@ -604,28 +604,6 @@ def _initialize_database_locked():
                     "Nenhum dado demo será criado (ALLOW_DEMO_DATA desativado)."
                 )
 
-            # Limpeza de uma eventual conta demo criada por versões anteriores.
-            # É limitada ao workspace padrão e à assinatura exata da conta demo,
-            # para não afetar contas reais de clientes.
-            if not allow_demo:
-                cur.execute(
-                    """
-                    DELETE FROM social_accounts sa
-                    USING workspaces w
-                    WHERE sa.workspace_id = w.id
-                      AND w.slug = 'pmw-default'
-                      AND sa.platform = 'Instagram'
-                      AND sa.username = '@pmw_demo'
-                      AND sa.access_token IS NULL;
-                    """
-                )
-                removed_demo = cur.rowcount
-                if removed_demo:
-                    print(
-                        f"[DATABASE] Conta demo antiga removida: "
-                        f"{removed_demo} registo(s)."
-                    )
-
         conn.commit()
         print("[DATABASE] Inicialização de produção concluída.")
         return True
@@ -680,17 +658,3 @@ def initialize_database():
                         f"de inicialização: {type(erro_unlock).__name__}"
                     )
             lock_conn.close()
-
-
-# Executado também quando o serviço é iniciado por Gunicorn.
-# O bloco if __name__ == '__main__' do app.py não é executado pelo Gunicorn.
-# Em ambiente local sem DATABASE_URL, não tentar inicializar PostgreSQL
-# durante a importação deste módulo.
-if os.getenv("DATABASE_URL", "").strip():
-    try:
-        initialize_database()
-    except Exception as erro:
-        print(
-            "[DATABASE WARNING] Inicialização automática ignorada: "
-            f"{type(erro).__name__}."
-        )

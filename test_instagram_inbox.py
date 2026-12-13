@@ -142,7 +142,7 @@ def test_protected_route_refreshes_role_and_blocks_revoked_permission(monkeypatc
         def execute(self, query, params):
             self.params = params
         def fetchone(self):
-            return ("viewer", "workspace-id", True, "workspace-test", "test-password-hash")
+            return ("viewer", "workspace-id", True, "workspace-test", "test-password-hash", None, None)
 
     class IdentityConnection:
         def cursor(self):
@@ -218,7 +218,7 @@ def test_dashboard_and_dash_callbacks_reject_deactivated_database_user(monkeypat
         def execute(self, query, params):
             self.params = params
         def fetchone(self):
-            return ("owner", "workspace-id", False, "workspace-test", "test-password-hash")
+            return ("owner", "workspace-id", False, "workspace-test", "test-password-hash", None, None)
 
     class InactiveConnection:
         def cursor(self):
@@ -268,7 +268,7 @@ def test_password_rotation_invalidates_existing_database_sessions(monkeypatch):
             self.query = query
             self.params = params
         def fetchone(self):
-            return ("owner", "workspace-a-id", True, "workspace-a", "new-password-hash")
+            return ("owner", "workspace-a-id", True, "workspace-a", "new-password-hash", None, None)
 
     class Connection:
         def cursor(self):
@@ -304,7 +304,7 @@ def test_database_user_reassignment_to_another_workspace_invalidates_session(mon
             self.query = query
             self.params = params
         def fetchone(self):
-            return ("owner", "workspace-b-id", True, "workspace-b", "test-password-hash")
+            return ("owner", "workspace-b-id", True, "workspace-b", "test-password-hash", None, None)
 
     class Connection:
         def cursor(self):
@@ -336,7 +336,7 @@ def test_database_user_cannot_escalate_to_platform_admin(monkeypatch):
         def __exit__(self, *args): return False
         def execute(self, query, params): pass
         def fetchone(self):
-            return ("platform_admin", "workspace-a-id", True, "workspace-a", "test-password-hash")
+            return ("platform_admin", "workspace-a-id", True, "workspace-a", "test-password-hash", None, None)
 
     class Connection:
         def cursor(self): return Cursor()
@@ -627,7 +627,7 @@ def test_messenger_viewer_cannot_reply_to_inbound_message(monkeypatch):
         def execute(self, query, params):
             self.query = query
         def fetchone(self):
-            return ("viewer", "workspace-a-id", True, "workspace-a", "test-password-hash")
+            return ("viewer", "workspace-a-id", True, "workspace-a", "test-password-hash", None, None)
 
     class IdentityConnection:
         def cursor(self):
@@ -807,7 +807,7 @@ def test_viewer_cannot_send_instagram_direct_even_with_valid_csrf(inbox_client, 
         def execute(self, query, params):
             self.params = params
         def fetchone(self):
-            return ("viewer", "workspace-test-id", True, "workspace-test", "test-password-hash")
+            return ("viewer", "workspace-test-id", True, "workspace-test", "test-password-hash", None, None)
 
     class ViewerConnection:
         def cursor(self):
