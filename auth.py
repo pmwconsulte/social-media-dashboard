@@ -27,6 +27,7 @@ from facebook_posts import register_facebook_posts_route
 from security_rbac import normalize_role, require_permission, issue_csrf_token, valid_csrf_token, has_permission, refresh_session_identity, credential_fingerprint
 from social_identity import (
     upsert_social_account,
+    reconnect_social_account,
     link_discovered_social_account,
     SocialIdentityConflict,
 )
@@ -2045,7 +2046,7 @@ def setup_auth(server: Flask):
                 print("[INSTAGRAM IDENTITY DEBUG] username recebido:", repr(username))
 
                 try:
-                    social_account_id = upsert_social_account(
+                    social_account_id = reconnect_social_account(
                         cur,
                         workspace_id=workspace[0],
                         platform="Instagram",
@@ -2054,6 +2055,16 @@ def setup_auth(server: Flask):
                         display_name=username,
                         encrypted_token=encrypted,
                     )
+                    if social_account_id is None:
+                        social_account_id = upsert_social_account(
+                            cur,
+                            workspace_id=workspace[0],
+                            platform="Instagram",
+                            external_account_id=ig_id,
+                            username=username,
+                            display_name=username,
+                            encrypted_token=encrypted,
+                        )
                 except SocialIdentityConflict:
                     conn.rollback()
                     return redirect(
@@ -2636,7 +2647,7 @@ def setup_auth(server: Flask):
 
                 encrypted_token = selected[2]
                 try:
-                    social_account_id = upsert_social_account(
+                    social_account_id = reconnect_social_account(
                         cur,
                         workspace_id=workspace[0],
                         platform="Facebook",
@@ -2645,6 +2656,16 @@ def setup_auth(server: Flask):
                         display_name=selected[1],
                         encrypted_token=encrypted_token,
                     )
+                    if social_account_id is None:
+                        social_account_id = upsert_social_account(
+                            cur,
+                            workspace_id=workspace[0],
+                            platform="Facebook",
+                            external_account_id=page_id,
+                            username=page_id,
+                            display_name=selected[1],
+                            encrypted_token=encrypted_token,
+                        )
                 except SocialIdentityConflict:
                     conn.rollback()
                     return redirect(
