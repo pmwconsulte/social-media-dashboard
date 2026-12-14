@@ -74,6 +74,8 @@ class AuthorizationContextResolverTests(unittest.TestCase):
         self.assertFalse(context.allows("accounts.manage", "workspace"))
         query, params = conn.cur.calls[0]
         self.assertIn("ON w.id = %s", query)
+        self.assertIn("JOIN public.organizations o", query)
+        self.assertIn("AND o.status = 'active'", query)
         self.assertEqual(query.count("%s"), 4)
         self.assertEqual(
             params,
@@ -112,6 +114,10 @@ class AuthorizationContextResolverTests(unittest.TestCase):
         )
         self.assertTrue(context.allows("organization.billing.read", "organization"))
         self.assertFalse(context.allows("organization.members.manage", "organization"))
+        query, params = conn.cur.calls[0]
+        self.assertIn("JOIN public.organizations o", query)
+        self.assertIn("AND o.status = 'active'", query)
+        self.assertEqual(params, ("org-1", "user-1"))
 
     def test_database_failure_raises_closed_resolution_error(self):
         with self.assertRaises(AuthorizationResolutionError):
