@@ -1554,7 +1554,7 @@ app.layout = html.Div(
                                     style={"display": "flex", "alignItems": "stretch", "gap": "8px", "flexWrap": "wrap"},
                                 ),
                             ],
-                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0", "flex": "1 1 260px"},
+                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0"},
                         ),
                         html.Div(
                             [
@@ -1570,6 +1570,17 @@ app.layout = html.Div(
                                             "🔗 Conectar Redes", id="botao-conectar", href="/account#social-connections",
                                             style={"display": "inline-block", "padding": "9px 14px", "borderRadius": "9px", "background": "#a855f7", "color": "white", "textDecoration": "none", "fontWeight": "700", "fontSize": "13px"},
                                         ),
+                                    ],
+                                    style={"display": "flex", "alignItems": "center", "gap": "8px", "flexWrap": "wrap"},
+                                ),
+                            ],
+                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0"},
+                        ),
+                        html.Div(
+                            [
+                                html.Small("GESTÃO DA CONTA", style={"color": COLORS["muted"], "fontSize": "10px", "fontWeight": "800", "letterSpacing": "0.08em"}),
+                                html.Div(
+                                    [
                                         html.A(
                                             "💳 Plano", id="botao-plano", href="/billing",
                                             style={"display": "inline-block", "padding": "9px 14px", "borderRadius": "9px", "background": COLORS["primary"], "color": COLORS["background"], "textDecoration": "none", "fontWeight": "700", "fontSize": "13px"},
@@ -1579,17 +1590,6 @@ app.layout = html.Div(
                                             title="Consultar organização, workspaces e membros conforme as permissões",
                                             style={"display": "inline-block", "padding": "9px 14px", "borderRadius": "9px", "background": "#334155", "color": "white", "textDecoration": "none", "fontWeight": "700", "fontSize": "13px"},
                                         ),
-                                    ],
-                                    style={"display": "flex", "alignItems": "center", "gap": "8px", "flexWrap": "wrap"},
-                                ),
-                            ],
-                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0", "flex": "1 1 360px"},
-                        ),
-                        html.Div(
-                            [
-                                html.Small("CONTA", style={"color": COLORS["muted"], "fontSize": "10px", "fontWeight": "800", "letterSpacing": "0.08em"}),
-                                html.Div(
-                                    [
                                         html.Div(
                                             [
                                                 html.Label("Idioma / Language", htmlFor="idioma", style={"color": COLORS["muted"], "fontSize": "11px", "display": "block", "marginBottom": "3px"}),
@@ -1611,7 +1611,7 @@ app.layout = html.Div(
                                     style={"display": "flex", "alignItems": "flex-end", "gap": "8px", "flexWrap": "wrap"},
                                 ),
                             ],
-                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0", "flex": "1 1 270px"},
+                            style={"display": "flex", "flexDirection": "column", "gap": "7px", "padding": "10px", "border": "1px solid #263449", "borderRadius": "12px", "background": "#0b1425", "minWidth": "0"},
                         ),
                     ],
                     style={
