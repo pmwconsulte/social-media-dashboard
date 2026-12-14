@@ -279,7 +279,7 @@ BEGIN
                'FOREIGNKEY(organization_id,user_id)REFERENCESpublic.organization_memberships(organization_id,user_id)ONDELETECASCADE'
     ) THEN
         RAISE EXCEPTION
-            'Missing or incompatible organization membership key constraints; manual review required';
+            'Missing or incompatible organization membership key constraints; inspect constraint catalog definitions';
     END IF;
 END;
 $schema_validation$;
