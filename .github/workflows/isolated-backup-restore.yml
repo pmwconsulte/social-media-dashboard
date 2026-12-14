@@ -9,6 +9,11 @@ on:
         type: choice
         options:
           - RESTORE_ONLY
+      validate_backfill:
+        description: "Also apply migration 005, verify it, and test its rollback on the disposable restore"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -149,6 +154,41 @@ jobs:
             > "$RUNNER_TEMP/pmw-restore/organization_preflight.txt"
           echo "Read-only preflight completed."
 
+      - name: Apply organization data backfill on disposable clone only
+        if: ${{ inputs.validate_backfill }}
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f migrations/20261214_005_organization_data_backfill.sql
+          echo "Migration 005 applied to disposable PostgreSQL only."
+
+      - name: Run read-only backfill acceptance checks
+        if: ${{ inputs.validate_backfill }}
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f migrations/preflight/20261214_005_organization_data_backfill_postflight.sql \
+            | tee "$RUNNER_TEMP/pmw-restore/organization_backfill_postflight.txt"
+          if ! awk -F'|' '/^(organization_exists|three_original_workspaces_assigned|five_protected_system_roles|two_owners_one_primary|two_verified_workspace_memberships|organization_starter_billing_mirror)\\|/ { if ($2 != "t") failed=1; seen++ } END { exit (failed || seen != 6) }' \
+            "$RUNNER_TEMP/pmw-restore/organization_backfill_postflight.txt"; then
+            echo "::error::One or more migration 005 acceptance checks failed."
+            exit 1
+          fi
+          echo "All six organization backfill acceptance checks passed."
+
+      - name: Test migration 005 rollback on disposable clone
+        if: ${{ inputs.validate_backfill }}
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f migrations/rollback/20261214_005_organization_data_backfill.rollback.sql
+          psql -X -v ON_ERROR_STOP=1 -Atc "
+            SELECT
+              (SELECT COUNT(*) FROM public.organizations WHERE slug = 'pmw-consultoria') = 0
+              AND (SELECT COUNT(*) FROM public.workspaces WHERE organization_id IS NOT NULL) = 0
+              AND (SELECT COUNT(*) FROM public.organization_roles) = 0
+              AND (SELECT COUNT(*) FROM public.organization_memberships) = 0
+              AND (SELECT COUNT(*) FROM public.workspace_memberships) = 0
+          " | grep -qx t
+          echo "Migration 005 rollback passed; original business records were retained."
+
       - name: Upload validation reports only
         if: always()
         uses: actions/upload-artifact@v4
@@ -157,6 +197,7 @@ jobs:
           path: |
             ${{ runner.temp }}/pmw-restore/restore_counts.txt
             ${{ runner.temp }}/pmw-restore/organization_preflight.txt
+            ${{ runner.temp }}/pmw-restore/organization_backfill_postflight.txt
           if-no-files-found: ignore
           retention-days: 3
 
