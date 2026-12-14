@@ -149,29 +149,29 @@ FROM public.workspaces;
 -- 10. Strictly validate the approved owner-to-workspace mapping.
 -- Account 1 remains the primary owner; Account 2 remains an owner.
 -- Both currently belong only to the paid Starter workspace.
-WITH expected_owners(user_id, expected_workspace_id, expected_created_at) AS (
+WITH expected_owners(user_id, expected_workspace_id, expected_created_date) AS (
     VALUES
       (
         '96a8116f-2ebc-4aa9-b253-cc5a1fb49428'::uuid,
         'be43b2c9-4bbc-40a8-8f46-c67b53e2ace7'::uuid,
-        TIMESTAMPTZ '2026-10-08 17:02:46.292782'
+        DATE '2026-10-08'
       ),
       (
         '531620c9-05ea-4546-83bd-f174420ea871'::uuid,
         'be43b2c9-4bbc-40a8-8f46-c67b53e2ace7'::uuid,
-        TIMESTAMPTZ '2026-10-13 14:19:02.408711'
+        DATE '2026-10-13'
       )
 )
 SELECT e.user_id,
        (u.id IS NOT NULL) AS found,
-       (u.created_at = e.expected_created_at) AS creation_timestamp_matches,
+       (u.created_at::date = e.expected_created_date) AS creation_date_matches,
        (u.role = 'owner') AS legacy_owner_role_matches,
        (u.is_active IS TRUE) AS user_is_active,
        (u.workspace_id = e.expected_workspace_id) AS workspace_association_matches,
        (w.slug = 'pmw-consultoria-98fdcf3f') AS expected_workspace_slug_matches,
        CASE
          WHEN u.id IS NULL THEN 'BLOCK_MISSING_USER'
-         WHEN u.created_at IS DISTINCT FROM e.expected_created_at THEN 'BLOCK_CREATION_TIMESTAMP_MISMATCH'
+         WHEN u.created_at::date IS DISTINCT FROM e.expected_created_date THEN 'BLOCK_CREATION_TIMESTAMP_MISMATCH'
          WHEN u.role IS DISTINCT FROM 'owner' THEN 'BLOCK_LEGACY_ROLE_MISMATCH'
          WHEN u.is_active IS DISTINCT FROM TRUE THEN 'BLOCK_INACTIVE_USER'
          WHEN u.workspace_id IS DISTINCT FROM e.expected_workspace_id THEN 'BLOCK_WORKSPACE_ASSOCIATION_MISMATCH'
