@@ -3,12 +3,16 @@ name: Python validation and tests
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - feature/multi-organization-foundation
   push:
     branches:
       - feature/instagram-direct-reply
       - feature/instagram-direct-inbox-phase1
       - feature/whatsapp-analytics-status-foundation
+      - feature/multi-organization-foundation
+      - integration/multi-organization-reconciliation
 
 jobs:
   syntax:
@@ -41,6 +45,7 @@ jobs:
           --health-retries 5
     env:
       TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/whatsapp_test
+      ORGANIZATION_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/organization_test
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -53,6 +58,31 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest
+      - name: Create isolated organization test database
+        run: |
+          python - <<'PY'
+          import os
+          import psycopg2
+          from psycopg2 import sql
+
+          dsn = os.environ["ORGANIZATION_TEST_DATABASE_URL"]
+          conn = psycopg2.connect(dsn, dbname="postgres")
+          conn.autocommit = True
+          try:
+              with conn.cursor() as cur:
+                  cur.execute(
+                      "SELECT 1 FROM pg_database WHERE datname = %s",
+                      ("organization_test",),
+                  )
+                  if cur.fetchone() is None:
+                      cur.execute(
+                          sql.SQL("CREATE DATABASE {}").format(
+                              sql.Identifier("organization_test")
+                          )
+                      )
+          finally:
+              conn.close()
+          PY
       - name: Run automated tests
         run: >-
           pytest -q
@@ -63,5 +93,19 @@ jobs:
           test_facebook_posts.py
           tests/test_security_rbac.py
           tests/test_whatsapp_tenant.py
+          tests/test_organization_access.py
+          tests/test_organization_membership_migration.py
+          tests/test_organization_migration.py
+          tests/test_organization_preflight.py
+          tests/test_organization_postgres.py
+          tests/test_organization_access_postgres.py
+          tests/test_rbac_fail_closed.py
+          tests/test_platform_admin_isolation.py
+          tests/test_authorization_policy.py
+          tests/test_authorization_context.py
           test_social_identity.py
           tests/test_social_identity_policy.py
+          tests/test_signup_organization.py
+          tests/test_session_identity.py
+          tests/test_social_identity_reconnect.py
+          tests/test_social_oauth_reconnect.py

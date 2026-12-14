@@ -22,10 +22,12 @@ from flask import (
 
 from billing import PLANS, evaluate_workspace_access
 from database import get_connection
+from organization_access import ensure_system_organization_roles
 from facebook_posts import register_facebook_posts_route
 from security_rbac import normalize_role, require_permission, issue_csrf_token, valid_csrf_token, has_permission, refresh_session_identity, credential_fingerprint
 from social_identity import (
     upsert_social_account,
+    reconnect_social_account,
     link_discovered_social_account,
     SocialIdentityConflict,
 )
@@ -1776,45 +1778,116 @@ def setup_auth(server: Flask):
             else:
                 conn = None
                 try:
-                    password_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
-                    base_slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "workspace"
+                    password_hash = bcrypt.hashpw(
+                        password.encode("utf-8"), bcrypt.gensalt()
+                    ).decode("utf-8")
+
+                    base_slug = (
+                        re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+                        or "organization"
+                    )
+                    organization_slug = f"{base_slug}-{uuid.uuid4().hex[:8]}"
                     workspace_slug = f"{base_slug}-{uuid.uuid4().hex[:8]}"
 
                     conn = get_connection()
+
                     with conn.cursor() as cur:
-                        cur.execute("SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) LIMIT 1;", (email,))
-                        if cur.fetchone():
-                            error = "Este email já está registado."
-                        else:
+                        cur.execute(
+                            """SELECT 1 FROM users
+                               WHERE LOWER(email) = LOWER(%s)
+                               LIMIT 1;""",
+                            (email,),
+                        )
+                        existing_user = cur.fetchone()
+
+                    if existing_user:
+                        error = "Este email já está registado."
+                    else:
+                        with conn.cursor() as cur:
+                            cur.execute(
+                                """INSERT INTO organizations
+                                   (name, slug, status, subscription_status,
+                                    subscription_plan, trial_started_at, trial_ends_at)
+                                   VALUES (%s, %s, 'active', 'trialing', 'trial',
+                                           NOW(), NOW() + INTERVAL '30 days')
+                                   RETURNING id, slug;""",
+                                (name, organization_slug),
+                            )
+                            organization_id, organization_slug = cur.fetchone()
+
+                        role_ids = ensure_system_organization_roles(
+                            conn, organization_id
+                        )
+
+                        with conn.cursor() as cur:
                             cur.execute(
                                 """INSERT INTO workspaces
-                                   (name, slug, trial_started_at, trial_ends_at, subscription_status, subscription_plan)
-                                   VALUES (%s, %s, NOW(), NOW() + INTERVAL '30 days', 'trialing', 'trial')
+                                   (name, slug, organization_id, trial_started_at,
+                                    trial_ends_at, subscription_status, subscription_plan)
+                                   VALUES (%s, %s, %s, NOW(),
+                                           NOW() + INTERVAL '30 days', 'trialing', 'trial')
                                    RETURNING id, slug;""",
-                                (f"{name} Workspace", workspace_slug),
+                                (
+                                    f"{name} Workspace",
+                                    workspace_slug,
+                                    organization_id,
+                                ),
                             )
                             workspace_id, workspace_slug = cur.fetchone()
+
                             cur.execute(
                                 """INSERT INTO users
-                                   (name, email, password_hash, plan_type, workspace_id, role, is_active)
+                                   (name, email, password_hash, plan_type,
+                                    workspace_id, role, is_active)
                                    VALUES (%s, %s, %s, 'free', %s, 'owner', TRUE)
                                    RETURNING id;""",
                                 (name, email, password_hash, workspace_id),
                             )
                             user_id = cur.fetchone()[0]
-                            conn.commit()
-                            session.clear()
-                            session["authenticated"] = True
-                            session["username"] = email
-                            session["user_id"] = str(user_id)
-                            session["workspace_id"] = str(workspace_id)
-                            session["workspace_slug"] = workspace_slug
-                            session["role"] = "owner"
-                            session["credential_fingerprint"] = credential_fingerprint(
-                                password_hash, server.secret_key
+
+                            cur.execute(
+                                """INSERT INTO organization_memberships
+                                   (organization_id, user_id, role_id,
+                                    is_active, is_primary_owner)
+                                   VALUES (%s, %s, %s, %s, %s);""",
+                                (
+                                    organization_id,
+                                    user_id,
+                                    role_ids["owner"],
+                                    True,
+                                    True,
+                                ),
                             )
-                            session.permanent = True
-                            return redirect("/")
+
+                            cur.execute(
+                                """INSERT INTO workspace_memberships
+                                   (organization_id, workspace_id, user_id,
+                                    role_key, is_active)
+                                   VALUES (%s, %s, %s, %s, %s);""",
+                                (
+                                    organization_id,
+                                    workspace_id,
+                                    user_id,
+                                    "owner",
+                                    True,
+                                ),
+                            )
+
+                        conn.commit()
+
+                        session.clear()
+                        session["authenticated"] = True
+                        session["username"] = email
+                        session["user_id"] = str(user_id)
+                        session["workspace_id"] = str(workspace_id)
+                        session["workspace_slug"] = workspace_slug
+                        session["role"] = "owner"
+                        session["credential_fingerprint"] = credential_fingerprint(
+                            password_hash, server.secret_key
+                        )
+                        session.permanent = True
+                        return redirect("/")
+
                 except Exception as erro:
                     if conn:
                         conn.rollback()
@@ -1978,7 +2051,7 @@ def setup_auth(server: Flask):
                 print("[INSTAGRAM IDENTITY DEBUG] username recebido:", repr(username))
 
                 try:
-                    social_account_id = upsert_social_account(
+                    social_account_id = reconnect_social_account(
                         cur,
                         workspace_id=workspace[0],
                         platform="Instagram",
@@ -1987,6 +2060,16 @@ def setup_auth(server: Flask):
                         display_name=username,
                         encrypted_token=encrypted,
                     )
+                    if social_account_id is None:
+                        social_account_id = upsert_social_account(
+                            cur,
+                            workspace_id=workspace[0],
+                            platform="Instagram",
+                            external_account_id=ig_id,
+                            username=username,
+                            display_name=username,
+                            encrypted_token=encrypted,
+                        )
                 except SocialIdentityConflict:
                     conn.rollback()
                     return redirect(
@@ -2569,7 +2652,7 @@ def setup_auth(server: Flask):
 
                 encrypted_token = selected[2]
                 try:
-                    social_account_id = upsert_social_account(
+                    social_account_id = reconnect_social_account(
                         cur,
                         workspace_id=workspace[0],
                         platform="Facebook",
@@ -2578,6 +2661,16 @@ def setup_auth(server: Flask):
                         display_name=selected[1],
                         encrypted_token=encrypted_token,
                     )
+                    if social_account_id is None:
+                        social_account_id = upsert_social_account(
+                            cur,
+                            workspace_id=workspace[0],
+                            platform="Facebook",
+                            external_account_id=page_id,
+                            username=page_id,
+                            display_name=selected[1],
+                            encrypted_token=encrypted_token,
+                        )
                 except SocialIdentityConflict:
                     conn.rollback()
                     return redirect(

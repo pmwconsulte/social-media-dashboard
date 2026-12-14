@@ -137,6 +137,86 @@ def upsert_social_account(
     return inserted[0]
 
 
+def reconnect_social_account(
+    cur,
+    *,
+    workspace_id,
+    platform,
+    external_account_id,
+    username,
+    display_name,
+    encrypted_token,
+):
+    """Reconnect an existing direct-OAuth identity without replacing its row.
+
+    The caller must acquire the workspace account-limit lock and verify
+    capacity before calling this function. The caller owns the transaction.
+    Returns None when the external identity does not exist.
+    """
+    workspace_id = _normalize(workspace_id)
+    platform = _normalize(platform)
+    external_account_id = _normalize(external_account_id)
+    username = _normalize(username)
+    display_name = _normalize(display_name) or username
+    encrypted_token = _normalize(encrypted_token)
+
+    _validate_required(workspace_id, platform, external_account_id, username)
+    if not encrypted_token:
+        raise ValueError("An encrypted access token is required.")
+
+    _lock_identity(cur, workspace_id, platform, username, external_account_id)
+
+    external_rows = _find_external_rows(
+        cur, workspace_id, platform, external_account_id
+    )
+    if len(external_rows) > 1:
+        raise SocialIdentityConflict(
+            "Duplicate external identity; reconciliation is required."
+        )
+    if not external_rows:
+        return None
+
+    account_id, _old_username, _is_active, connection_status = external_rows[0]
+
+    if _normalize(connection_status).casefold() != "connected":
+        raise SocialIdentityConflict(
+            "Only previously connected OAuth identities can be reconnected."
+        )
+
+    username_rows = _find_username_rows(cur, workspace_id, platform, username)
+    if any(row[0] != account_id for row in username_rows):
+        raise SocialIdentityConflict(
+            "Username belongs to another account; reconciliation is required."
+        )
+
+    cur.execute(
+        """UPDATE social_accounts
+           SET username = %s,
+               display_name = %s,
+               access_token = %s,
+               connection_status = 'connected',
+               is_active = TRUE
+           WHERE id = %s
+             AND workspace_id = %s
+             AND LOWER(BTRIM(platform)) = LOWER(BTRIM(%s))
+             AND BTRIM(COALESCE(external_account_id, '')) = %s""",
+        (
+            username,
+            display_name,
+            encrypted_token,
+            account_id,
+            workspace_id,
+            platform,
+            external_account_id,
+        ),
+    )
+    if cur.rowcount != 1:
+        raise SocialIdentityConflict(
+            "Could not safely update the existing social account."
+        )
+
+    return account_id
+
 def link_discovered_social_account(
     cur,
     *,

@@ -11,10 +11,7 @@ import secrets
 
 ROLE_PERMISSIONS = {
     "platform_admin": frozenset({
-        "workspace.read", "workspace.manage", "users.read", "users.manage",
-        "billing.read", "billing.manage", "accounts.read", "accounts.manage",
-        "analytics.read", "reports.read", "messaging.read", "messaging.reply",
-        "publishing.read", "publishing.create", "integrations.manage", "security.audit",
+        "platform.health.read", "platform.config.manage", "platform.audit",
     }),
     "owner": frozenset({
         "workspace.read", "workspace.manage", "users.read", "users.manage",
@@ -112,9 +109,12 @@ def refresh_session_identity(session):
             with conn.cursor() as cur:
                 cur.execute(
                     """SELECT u.role, u.workspace_id, COALESCE(u.is_active, TRUE),
-                              w.slug, u.password_hash
+                              w.slug, u.password_hash,
+                              w.organization_id, o.status
                        FROM users u
                        JOIN workspaces w ON w.id = u.workspace_id
+                       LEFT JOIN public.organizations o
+                         ON o.id = w.organization_id
                        WHERE u.id = %s
                        LIMIT 1""",
                     (user_id,),
@@ -123,7 +123,15 @@ def refresh_session_identity(session):
             if not identity:
                 session.clear()
                 return False
-            db_role, db_workspace_id, is_active, db_workspace_slug, db_password_hash = identity
+            (
+                db_role,
+                db_workspace_id,
+                is_active,
+                db_workspace_slug,
+                db_password_hash,
+                db_organization_id,
+                db_organization_status,
+            ) = identity
             from flask import current_app
             expected_fingerprint = credential_fingerprint(
                 db_password_hash, current_app.secret_key
@@ -131,6 +139,10 @@ def refresh_session_identity(session):
             supplied_fingerprint = session.get("credential_fingerprint", "")
             if (
                 not is_active
+                or (
+                    db_organization_id is not None
+                    and db_organization_status != "active"
+                )
                 or str(db_workspace_id) != str(workspace_id)
                 or str(db_workspace_slug) != str(workspace_slug)
                 or not expected_fingerprint
