@@ -1,0 +1,166 @@
+name: Isolated production backup restore and migration validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Confirm isolated restore only; production will not be contacted"
+        required: true
+        type: choice
+        options:
+          - RESTORE_ONLY
+
+permissions:
+  contents: read
+
+concurrency:
+  group: isolated-backup-restore
+  cancel-in-progress: false
+
+jobs:
+  restore-and-validate:
+    if: ${{ inputs.confirm == 'RESTORE_ONLY' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: disposable_only
+      PGDATABASE: pmw_restore_test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Verify both backup secrets exist without printing them
+        env:
+          BACKUP_B64_PART1: ${{ secrets.PMW_PROD_BACKUP_B64_PART1 }}
+          BACKUP_B64_PART2: ${{ secrets.PMW_PROD_BACKUP_B64_PART2 }}
+        run: |
+          if [ -z "$BACKUP_B64_PART1" ] || [ -z "$BACKUP_B64_PART2" ]; then
+            echo "::error::Configure repository secrets PMW_PROD_BACKUP_B64_PART1 and PMW_PROD_BACKUP_B64_PART2."
+            exit 1
+          fi
+          echo "Both backup secret parts are present."
+
+      - name: Decode and validate compressed archive
+        env:
+          BACKUP_B64_PART1: ${{ secrets.PMW_PROD_BACKUP_B64_PART1 }}
+          BACKUP_B64_PART2: ${{ secrets.PMW_PROD_BACKUP_B64_PART2 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/pmw-restore/archive"
+          printf '%s%s' "$BACKUP_B64_PART1" "$BACKUP_B64_PART2" | base64 --decode > "$RUNNER_TEMP/pmw-restore/backup.tar.gz"
+          unset BACKUP_B64_PART1 BACKUP_B64_PART2
+          gzip -t "$RUNNER_TEMP/pmw-restore/backup.tar.gz"
+          tar -tzf "$RUNNER_TEMP/pmw-restore/backup.tar.gz" >/dev/null
+          echo "Compressed archive integrity check passed."
+
+      - name: Extract PostgreSQL directory archive safely
+        run: |
+          python - <<'PY'
+          import tarfile
+          from pathlib import Path
+
+          root = Path("${{ runner.temp }}/pmw-restore/archive").resolve()
+          with tarfile.open("${{ runner.temp }}/pmw-restore/backup.tar.gz", "r:gz") as archive:
+              members = archive.getmembers()
+              if len(members) > 10000:
+                  raise SystemExit("Archive contains too many entries.")
+              for member in members:
+                  target = (root / member.name).resolve()
+                  if root not in target.parents and target != root:
+                      raise SystemExit("Archive contains an unsafe path.")
+                  if not (member.isfile() or member.isdir()):
+                      raise SystemExit("Only regular files and directories are permitted.")
+              archive.extractall(root)
+          toc = list(root.rglob("toc.dat"))
+          if len(toc) != 1:
+              raise SystemExit("Expected exactly one PostgreSQL toc.dat.")
+          print("PostgreSQL directory archive structure validated.")
+          PY
+
+      - name: Install PostgreSQL 18 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-18
+
+      - name: Create disposable database and restore backup
+        run: |
+          set -euo pipefail
+          ARCHIVE_DIR="$(find "$RUNNER_TEMP/pmw-restore/archive" -type f -name toc.dat -printf '%h\n')"
+          test -n "$ARCHIVE_DIR"
+          pg_restore --list "$ARCHIVE_DIR" > "$RUNNER_TEMP/pmw-restore/archive-toc.txt"
+          test -s "$RUNNER_TEMP/pmw-restore/archive-toc.txt"
+          createdb "$PGDATABASE"
+          pg_restore --format=directory --exit-on-error --no-owner --no-acl --jobs=2 \
+            --dbname="$PGDATABASE" "$ARCHIVE_DIR"
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT current_database(), current_setting('server_version'), current_setting('server_encoding');"
+
+      - name: Capture restored baseline counts
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -Atc "
+            SELECT 'workspaces=' || count(*) FROM public.workspaces
+            UNION ALL SELECT 'users=' || count(*) FROM public.users
+            UNION ALL SELECT 'social_accounts=' || count(*) FROM public.social_accounts
+            UNION ALL SELECT 'daily_metrics=' || count(*) FROM public.daily_metrics
+            UNION ALL SELECT 'whatsapp_messages=' || count(*) FROM public.whatsapp_messages
+            UNION ALL SELECT 'paypal_webhook_events=' || count(*) FROM public.paypal_webhook_events
+          " | tee "$RUNNER_TEMP/pmw-restore/restore_counts.txt"
+
+      - name: Apply structural migrations 001 to 004 on disposable clone only
+        run: |
+          set -euo pipefail
+          for migration in \
+            migrations/20261126_001_organization_foundation.sql \
+            migrations/20261126_002_organization_memberships.sql \
+            migrations/20261126_003_primary_organization_owner.sql \
+            migrations/20261211_004_organization_lifecycle.sql; do
+            test -f "$migration"
+            echo "Applying $migration to disposable PostgreSQL only."
+            psql -X -v ON_ERROR_STOP=1 -f "$migration"
+          done
+
+      - name: Run read-only organization preflight
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f migrations/preflight/20261126_organization_migration_preflight.sql \
+            > "$RUNNER_TEMP/pmw-restore/organization_preflight.txt"
+          echo "Read-only preflight completed."
+
+      - name: Upload validation reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pmw-isolated-restore-validation
+          path: |
+            ${{ runner.temp }}/pmw-restore/restore_counts.txt
+            ${{ runner.temp }}/pmw-restore/organization_preflight.txt
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Remove temporary backup and restored database files
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/pmw-restore"
