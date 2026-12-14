@@ -6,6 +6,7 @@ All data is scoped to the organization rebuilt into the authenticated session.
 from flask import abort, render_template_string, session
 
 from security_rbac import require_permission
+from organization_access import user_has_organization_permission
 
 
 _PAGE = """
@@ -55,6 +56,7 @@ th{font-size:12px;color:var(--muted);font-weight:700}
   {% else %}<tr><td colspan="5">Não existem workspaces associados.</td></tr>{% endfor %}</tbody>
   </table></div>
 </section>
+{% if can_view_members %}
 <section class="card">
   <h2>Membros da organização</h2>
   <div class="table-wrap"><table>
@@ -64,6 +66,7 @@ th{font-size:12px;color:var(--muted);font-weight:700}
   {% else %}<tr><td colspan="5">Não existem membros associados.</td></tr>{% endfor %}</tbody>
   </table></div>
 </section>
+{% endif %}
 <p class="note">Esta página é apenas de consulta nesta fase. As alterações de membros, funções e workspaces serão disponibilizadas após validação dos controlos de acesso.</p>
 </main></body></html>
 """
@@ -75,7 +78,6 @@ def register_organization_management_routes(server, connection_factory):
     @server.get("/organization")
     @require_permission("organization.read")
     @require_permission("workspace.list")
-    @require_permission("organization.members.read")
     def organization_management():
         organization_id = session.get("organization_id")
         user_id = session.get("user_id")
@@ -118,8 +120,13 @@ def register_organization_management_routes(server, connection_factory):
                 )
                 workspace_rows = cur.fetchall()
 
-                cur.execute(
-                    """SELECT u.name, u.email, r.role_key,
+                can_view_members = user_has_organization_permission(
+                    conn, user_id, organization_id, "organization.members.read"
+                )
+                member_rows = []
+                if can_view_members:
+                    cur.execute(
+                        """SELECT u.name, u.email, r.role_key,
                               om.is_primary_owner, om.is_active,
                               COUNT(wm.id) FILTER (
                                   WHERE wm.is_active IS TRUE
@@ -136,9 +143,9 @@ def register_organization_management_routes(server, connection_factory):
                        GROUP BY u.name, u.email, r.role_key,
                                 om.is_primary_owner, om.is_active
                        ORDER BY om.is_primary_owner DESC, u.email""",
-                    (organization_id,),
-                )
-                member_rows = cur.fetchall()
+                        (organization_id,),
+                    )
+                    member_rows = cur.fetchall()
         finally:
             conn.close()
 
@@ -177,4 +184,5 @@ def register_organization_management_routes(server, connection_factory):
             organization=organization,
             workspaces=workspaces,
             members=members,
+            can_view_members=can_view_members,
         )
