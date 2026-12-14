@@ -212,8 +212,69 @@ def refresh_session_identity(session):
     return False
 
 
+def _session_permission_allowed(session, permission):
+    """Authorize a refreshed identity through the central policy where applicable.
+
+    Legacy workspaces are identified from the database, never from session
+    claims, and retain their existing workspace-role permission behaviour.
+    """
+    from authorization_context import resolve_authorization_context
+
+    role = session.get("role")
+    if role == "platform_admin":
+        context = resolve_authorization_context(
+            None,
+            principal_type="platform",
+            authenticated=True,
+            platform_role=role,
+        )
+        return bool(context and context.allows(permission, "platform"))
+
+    from database import get_connection
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT organization_id FROM workspaces WHERE id = %s LIMIT 1",
+                (session.get("workspace_id"),),
+            )
+            workspace = cur.fetchone()
+
+        if not workspace:
+            return False
+
+        organization_id = workspace[0]
+        if organization_id is None:
+            # This is the explicit legacy path. The identity and role have
+            # already been refreshed from the users table above.
+            if permission.startswith(("platform.", "organization.")) or permission == "workspace.list":
+                return False
+            return has_permission(role, permission)
+
+        scope = (
+            "organization"
+            if permission.startswith("organization.") or permission == "workspace.list"
+            else "platform" if permission.startswith("platform.")
+            else "workspace"
+        )
+        context = resolve_authorization_context(
+            conn,
+            principal_type="tenant",
+            authenticated=True,
+            user_id=session.get("user_id"),
+            workspace_id=(
+                None if scope == "organization"
+                else session.get("workspace_id")
+            ),
+            organization_id=organization_id,
+        )
+        return bool(context and context.allows(permission, scope))
+    finally:
+        conn.close()
+
+
 def require_permission(permission):
-    """Flask view decorator; refreshes identity and enforces the requested permission."""
+    """Refresh identity and enforce central, database-backed authorization."""
     def decorate(view):
         @wraps(view)
         def wrapped(*args, **kwargs):
@@ -226,13 +287,14 @@ def require_permission(permission):
             try:
                 if not refresh_session_identity(session):
                     abort(401)
+                allowed = _session_permission_allowed(session, permission)
             except HTTPException:
                 raise
             except Exception:
                 session.clear()
                 abort(503)
 
-            if not has_permission(session.get("role"), permission):
+            if not allowed:
                 abort(403)
             return view(*args, **kwargs)
         return wrapped
