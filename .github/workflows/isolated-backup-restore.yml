@@ -46,26 +46,27 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Verify backup secret exists without printing it
+      - name: Verify both backup secrets exist without printing them
         env:
-          BACKUP_B64: ${{ secrets.PMW_PROD_BACKUP_B64 }}
+          BACKUP_B64_PART1: ${{ secrets.PMW_PROD_BACKUP_B64_PART1 }}
+          BACKUP_B64_PART2: ${{ secrets.PMW_PROD_BACKUP_B64_PART2 }}
         run: |
-          if [ -z "$BACKUP_B64" ]; then
-            echo "::error::Configure repository secret PMW_PROD_BACKUP_B64 before running this workflow."
+          if [ -z "$BACKUP_B64_PART1" ] || [ -z "$BACKUP_B64_PART2" ]; then
+            echo "::error::Configure repository secrets PMW_PROD_BACKUP_B64_PART1 and PMW_PROD_BACKUP_B64_PART2."
             exit 1
           fi
-          echo "Backup secret is present."
-          unset BACKUP_B64
+          echo "Both backup secret parts are present."
 
       - name: Decode and validate compressed archive
         env:
-          BACKUP_B64: ${{ secrets.PMW_PROD_BACKUP_B64 }}
+          BACKUP_B64_PART1: ${{ secrets.PMW_PROD_BACKUP_B64_PART1 }}
+          BACKUP_B64_PART2: ${{ secrets.PMW_PROD_BACKUP_B64_PART2 }}
         run: |
           set -euo pipefail
           umask 077
           mkdir -p "$RUNNER_TEMP/pmw-restore/archive"
-          printf '%s' "$BACKUP_B64" | base64 --decode > "$RUNNER_TEMP/pmw-restore/backup.tar.gz"
-          unset BACKUP_B64
+          printf '%s%s' "$BACKUP_B64_PART1" "$BACKUP_B64_PART2" | base64 --decode > "$RUNNER_TEMP/pmw-restore/backup.tar.gz"
+          unset BACKUP_B64_PART1 BACKUP_B64_PART2
           gzip -t "$RUNNER_TEMP/pmw-restore/backup.tar.gz"
           tar -tzf "$RUNNER_TEMP/pmw-restore/backup.tar.gz" >/dev/null
           echo "Compressed archive integrity check passed."
