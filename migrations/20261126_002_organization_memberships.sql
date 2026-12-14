@@ -222,61 +222,99 @@ BEGIN
             'Missing, unvalidated, or incompatible permission-key constraint on organization_role_permissions';
     END IF;
 
-    -- Validate critical UNIQUE and FOREIGN KEY definitions, not just names.
+    -- Validate key columns and referential actions from PostgreSQL catalogs.
+    -- Do not compare pg_get_constraintdef text: PostgreSQL omits default
+    -- clauses such as ON DELETE RESTRICT from its rendered definition.
     IF NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_constraint c
          WHERE c.conrelid = 'public.organization_roles'::regclass
            AND c.conname = 'uq_organization_roles_org_key'
            AND c.contype = 'u' AND c.convalidated
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(organization_id,role_key)'
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'role_key')
+           ]::smallint[]
     ) OR NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_constraint c
          WHERE c.conrelid = 'public.organization_roles'::regclass
            AND c.conname = 'uq_organization_roles_id_org'
            AND c.contype = 'u' AND c.convalidated
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(id,organization_id)'
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id')
+           ]::smallint[]
     ) OR NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_constraint c
          WHERE c.conrelid = 'public.organization_role_permissions'::regclass
            AND c.conname = 'uq_organization_role_permission'
            AND c.contype = 'u' AND c.convalidated
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(role_id,permission_key)'
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'role_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'permission_key')
+           ]::smallint[]
     ) OR NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_constraint c
          WHERE c.conrelid = 'public.organization_memberships'::regclass
            AND c.conname = 'uq_organization_membership_org_user'
            AND c.contype = 'u' AND c.convalidated
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(organization_id,user_id)'
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'user_id')
+           ]::smallint[]
     ) OR NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_constraint c
          WHERE c.conrelid = 'public.workspace_memberships'::regclass
            AND c.conname = 'uq_workspace_membership_user'
            AND c.contype = 'u' AND c.convalidated
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(workspace_id,user_id)'
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'workspace_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'user_id')
+           ]::smallint[]
     ) OR NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_constraint c
          WHERE c.conrelid = 'public.organization_memberships'::regclass
            AND c.conname = 'fk_organization_membership_role_scope'
            AND c.contype = 'f' AND c.convalidated
            AND c.confrelid = 'public.organization_roles'::regclass
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
-               'FOREIGNKEY(role_id,organization_id)REFERENCESpublic.organization_roles(id,organization_id)ONDELETERESTRICT'
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'role_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id')
+           ]::smallint[]
+           AND c.confkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'organization_id')
+           ]::smallint[]
+           AND c.confdeltype = 'r'
     ) OR NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_constraint c
          WHERE c.conrelid = 'public.workspace_memberships'::regclass
            AND c.conname = 'fk_workspace_membership_workspace_org'
            AND c.contype = 'f' AND c.convalidated
            AND c.confrelid = 'public.workspaces'::regclass
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
-               'FOREIGNKEY(workspace_id,organization_id)REFERENCESpublic.workspaces(id,organization_id)ONDELETECASCADE'
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'workspace_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id')
+           ]::smallint[]
+           AND c.confkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'organization_id')
+           ]::smallint[]
+           AND c.confdeltype = 'c'
     ) OR NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_constraint c
          WHERE c.conrelid = 'public.workspace_memberships'::regclass
            AND c.conname = 'fk_workspace_membership_org_user'
            AND c.contype = 'f' AND c.convalidated
            AND c.confrelid = 'public.organization_memberships'::regclass
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
-               'FOREIGNKEY(organization_id,user_id)REFERENCESpublic.organization_memberships(organization_id,user_id)ONDELETECASCADE'
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'user_id')
+           ]::smallint[]
+           AND c.confkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'organization_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'user_id')
+           ]::smallint[]
+           AND c.confdeltype = 'c'
     ) THEN
         RAISE EXCEPTION
             'Missing or incompatible organization membership key constraints; inspect constraint catalog definitions';
