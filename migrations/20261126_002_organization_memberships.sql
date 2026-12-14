@@ -62,7 +62,9 @@ CREATE TABLE IF NOT EXISTS public.organization_role_permissions (
     permission_key VARCHAR(120) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_organization_role_permission
-        UNIQUE (role_id, permission_key)
+        UNIQUE (role_id, permission_key),
+    CONSTRAINT ck_organization_role_permissions_key
+        CHECK (permission_key ~ '^[a-z][a-z0-9_.:-]{0,119}$')
 );
 
 -- Organization membership: user + organization + organization role.
@@ -120,6 +122,236 @@ CREATE INDEX IF NOT EXISTS idx_workspace_memberships_user_active
 CREATE INDEX IF NOT EXISTS idx_workspace_memberships_workspace_active
     ON public.workspace_memberships(workspace_id, is_active);
 
+-- Fail closed when an object with an expected name already exists but has
+-- an incompatible definition. IF NOT EXISTS alone does not validate drift.
+DO $schema_validation$
+DECLARE
+    v_expected RECORD;
+    v_actual RECORD;
+    v_index_ok BOOLEAN;
+    v_permission_check TEXT;
+    v_permission_check_validated BOOLEAN;
+BEGIN
+    FOR v_expected IN
+        SELECT *
+        FROM (VALUES
+            ('organization_roles', 'id', 'uuid', 'NO', NULL::INTEGER),
+            ('organization_roles', 'organization_id', 'uuid', 'NO', NULL::INTEGER),
+            ('organization_roles', 'role_key', 'varchar', 'NO', 80),
+            ('organization_roles', 'display_name', 'varchar', 'NO', 120),
+            ('organization_roles', 'is_system', 'bool', 'NO', NULL::INTEGER),
+            ('organization_roles', 'created_at', 'timestamptz', 'NO', NULL::INTEGER),
+            ('organization_role_permissions', 'id', 'uuid', 'NO', NULL::INTEGER),
+            ('organization_role_permissions', 'role_id', 'uuid', 'NO', NULL::INTEGER),
+            ('organization_role_permissions', 'permission_key', 'varchar', 'NO', 120),
+            ('organization_role_permissions', 'created_at', 'timestamptz', 'NO', NULL::INTEGER),
+            ('organization_memberships', 'id', 'uuid', 'NO', NULL::INTEGER),
+            ('organization_memberships', 'organization_id', 'uuid', 'NO', NULL::INTEGER),
+            ('organization_memberships', 'user_id', 'uuid', 'NO', NULL::INTEGER),
+            ('organization_memberships', 'role_id', 'uuid', 'NO', NULL::INTEGER),
+            ('organization_memberships', 'is_active', 'bool', 'NO', NULL::INTEGER),
+            ('organization_memberships', 'created_at', 'timestamptz', 'NO', NULL::INTEGER),
+            ('organization_memberships', 'updated_at', 'timestamptz', 'NO', NULL::INTEGER),
+            ('workspace_memberships', 'id', 'uuid', 'NO', NULL::INTEGER),
+            ('workspace_memberships', 'organization_id', 'uuid', 'NO', NULL::INTEGER),
+            ('workspace_memberships', 'workspace_id', 'uuid', 'NO', NULL::INTEGER),
+            ('workspace_memberships', 'user_id', 'uuid', 'NO', NULL::INTEGER),
+            ('workspace_memberships', 'role_key', 'varchar', 'NO', 40),
+            ('workspace_memberships', 'is_active', 'bool', 'NO', NULL::INTEGER),
+            ('workspace_memberships', 'created_at', 'timestamptz', 'NO', NULL::INTEGER),
+            ('workspace_memberships', 'updated_at', 'timestamptz', 'NO', NULL::INTEGER)
+        ) AS expected(table_name, column_name, udt_name, is_nullable, max_length)
+    LOOP
+        SELECT c.udt_name, c.is_nullable, c.character_maximum_length
+          INTO v_actual
+          FROM information_schema.columns AS c
+         WHERE c.table_schema = 'public'
+           AND c.table_name = v_expected.table_name
+           AND c.column_name = v_expected.column_name;
+
+        IF NOT FOUND
+           OR v_actual.udt_name IS DISTINCT FROM v_expected.udt_name
+           OR v_actual.is_nullable IS DISTINCT FROM v_expected.is_nullable
+           OR v_actual.character_maximum_length IS DISTINCT FROM v_expected.max_length THEN
+            RAISE EXCEPTION
+                'Incompatible schema: public.%.% does not match migration 002 contract',
+                v_expected.table_name, v_expected.column_name;
+        END IF;
+    END LOOP;
+
+    SELECT
+        i.indisunique
+        AND i.indisvalid
+        AND i.indisready
+        AND i.indnkeyatts = 2
+        AND i.indnatts = 2
+        AND pg_catalog.pg_get_expr(i.indpred, i.indrelid) IS NULL
+        AND am.amname = 'btree'
+        AND a1.attname = 'id'
+        AND a2.attname = 'organization_id'
+      INTO v_index_ok
+      FROM pg_catalog.pg_class AS idx
+      JOIN pg_catalog.pg_index AS i ON i.indexrelid = idx.oid
+      JOIN pg_catalog.pg_class AS tbl ON tbl.oid = i.indrelid
+      JOIN pg_catalog.pg_am AS am ON am.oid = idx.relam
+      JOIN pg_catalog.pg_attribute AS a1
+        ON a1.attrelid = tbl.oid AND a1.attnum = i.indkey[0]
+      JOIN pg_catalog.pg_attribute AS a2
+        ON a2.attrelid = tbl.oid AND a2.attnum = i.indkey[1]
+     WHERE idx.relnamespace = 'public'::regnamespace
+       AND idx.relname = 'uq_workspaces_id_organization'
+       AND tbl.oid = 'public.workspaces'::regclass;
+
+    IF v_index_ok IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION
+            'Incompatible or invalid index: public.uq_workspaces_id_organization';
+    END IF;
+
+    SELECT pg_catalog.pg_get_constraintdef(c.oid), c.convalidated
+      INTO v_permission_check, v_permission_check_validated
+      FROM pg_catalog.pg_constraint AS c
+     WHERE c.conrelid = 'public.organization_role_permissions'::regclass
+       AND c.conname = 'ck_organization_role_permissions_key'
+       AND c.contype = 'c';
+
+    -- Match the complete permitted key pattern and reject broad expressions.
+    IF v_permission_check IS NULL
+       OR v_permission_check_validated IS DISTINCT FROM TRUE
+       OR position('^[a-z][a-z0-9_.:-]{0,119}' IN v_permission_check) = 0 THEN
+        RAISE EXCEPTION
+            'Missing, unvalidated, or incompatible permission-key constraint on organization_role_permissions';
+    END IF;
+
+    -- Validate key columns and referential actions from PostgreSQL catalogs.
+    -- Do not compare pg_get_constraintdef text: PostgreSQL omits default
+    -- clauses such as ON DELETE RESTRICT from its rendered definition.
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_roles'::regclass
+           AND c.conname = 'uq_organization_roles_org_key'
+           AND c.contype = 'u' AND c.convalidated
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'role_key')
+           ]::smallint[]
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_roles'::regclass
+           AND c.conname = 'uq_organization_roles_id_org'
+           AND c.contype = 'u' AND c.convalidated
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id')
+           ]::smallint[]
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_role_permissions'::regclass
+           AND c.conname = 'uq_organization_role_permission'
+           AND c.contype = 'u' AND c.convalidated
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'role_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'permission_key')
+           ]::smallint[]
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_memberships'::regclass
+           AND c.conname = 'uq_organization_membership_org_user'
+           AND c.contype = 'u' AND c.convalidated
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'user_id')
+           ]::smallint[]
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.workspace_memberships'::regclass
+           AND c.conname = 'uq_workspace_membership_user'
+           AND c.contype = 'u' AND c.convalidated
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'workspace_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'user_id')
+           ]::smallint[]
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_memberships'::regclass
+           AND c.conname = 'fk_organization_membership_role_scope'
+           AND c.contype = 'f' AND c.convalidated
+           AND c.confrelid = 'public.organization_roles'::regclass
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'role_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id')
+           ]::smallint[]
+           AND c.confkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'organization_id')
+           ]::smallint[]
+           AND c.confdeltype = 'r'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.workspace_memberships'::regclass
+           AND c.conname = 'fk_workspace_membership_workspace_org'
+           AND c.contype = 'f' AND c.convalidated
+           AND c.confrelid = 'public.workspaces'::regclass
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'workspace_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id')
+           ]::smallint[]
+           AND c.confkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'organization_id')
+           ]::smallint[]
+           AND c.confdeltype = 'c'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.workspace_memberships'::regclass
+           AND c.conname = 'fk_workspace_membership_org_user'
+           AND c.contype = 'f' AND c.convalidated
+           AND c.confrelid = 'public.organization_memberships'::regclass
+           AND c.conkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'organization_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.conrelid AND attname = 'user_id')
+           ]::smallint[]
+           AND c.confkey = ARRAY[
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'organization_id'),
+               (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = c.confrelid AND attname = 'user_id')
+           ]::smallint[]
+           AND c.confdeltype = 'c'
+    ) THEN
+        RAISE EXCEPTION
+            'Missing or incompatible organization membership key constraints; inspect constraint catalog definitions';
+    END IF;
+END;
+$schema_validation$;
+
+
+-- Refuse to overwrite a same-name function unless its identity and
+-- implementation markers match this migration's expected guard.
+DO $function_preflight$
+DECLARE
+    v_function RECORD;
+BEGIN
+    SELECT p.prosrc, l.lanname, p.prorettype, p.pronargs, p.proconfig
+      INTO v_function
+      FROM pg_catalog.pg_proc AS p
+      JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
+      JOIN pg_catalog.pg_language AS l ON l.oid = p.prolang
+     WHERE n.nspname = 'public'
+       AND p.proname = 'guard_system_organization_roles'
+       AND pg_catalog.pg_get_function_identity_arguments(p.oid) = '';
+
+    IF FOUND AND (
+        v_function.lanname <> 'plpgsql'
+        OR v_function.prorettype <> 'trigger'::regtype
+        OR v_function.pronargs <> 0
+        OR NOT ('search_path=pg_catalog, public' = ANY(COALESCE(v_function.proconfig, ARRAY[]::TEXT[])))
+        OR position('System organization roles cannot be modified.' IN v_function.prosrc) = 0
+        OR position('System organization roles cannot be deleted.' IN v_function.prosrc) = 0
+        OR position('OLD.IS_SYSTEM OR NEW.IS_SYSTEM' IN upper(v_function.prosrc)) = 0
+    ) THEN
+        RAISE EXCEPTION
+            'Incompatible existing function public.guard_system_organization_roles(); refusing to replace it';
+    END IF;
+END;
+$function_preflight$;
 
 -- Protect system organization roles from direct modification or deletion.
 -- Organization deletion is restricted; use the approved logical closure process.
@@ -195,6 +427,37 @@ BEGIN
 END;
 $trigger$;
 
+
+-- Refuse to overwrite an incompatible permissions guard function.
+DO $function_preflight$
+DECLARE
+    v_function RECORD;
+BEGIN
+    SELECT p.prosrc, l.lanname, p.prorettype, p.pronargs, p.proconfig
+      INTO v_function
+      FROM pg_catalog.pg_proc AS p
+      JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
+      JOIN pg_catalog.pg_language AS l ON l.oid = p.prolang
+     WHERE n.nspname = 'public'
+       AND p.proname = 'guard_system_organization_role_permissions'
+       AND pg_catalog.pg_get_function_identity_arguments(p.oid) = '';
+
+    IF FOUND AND (
+        v_function.lanname <> 'plpgsql'
+        OR v_function.prorettype <> 'trigger'::regtype
+        OR v_function.pronargs <> 0
+        OR NOT ('search_path=pg_catalog, public' = ANY(COALESCE(v_function.proconfig, ARRAY[]::TEXT[])))
+        OR position('Permissions of system organization roles cannot be modified.' IN v_function.prosrc) = 0
+        OR position('Permissions of system organization roles cannot be deleted.' IN v_function.prosrc) = 0
+        OR position('TG_OP = ''INSERT''' IN upper(v_function.prosrc)) = 0
+        OR position('TG_OP = ''UPDATE''' IN upper(v_function.prosrc)) = 0
+        OR position('TG_OP = ''DELETE''' IN upper(v_function.prosrc)) = 0
+    ) THEN
+        RAISE EXCEPTION
+            'Incompatible existing function public.guard_system_organization_role_permissions(); refusing to replace it';
+    END IF;
+END;
+$function_preflight$;
 
 -- Protect permissions assigned to system organization roles.
 CREATE OR REPLACE FUNCTION public.guard_system_organization_role_permissions()

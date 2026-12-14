@@ -42,6 +42,51 @@ class OrganizationMembershipMigrationTests(unittest.TestCase):
         self.assertIn("foreign key (organization_id, user_id)", self.sql)
         self.assertIn("references public.organization_memberships(organization_id, user_id)", self.sql)
 
+    def test_permission_keys_have_a_database_format_constraint(self):
+        self.assertIn(
+            "constraint ck_organization_role_permissions_key",
+            self.sql,
+        )
+        self.assertIn("permission_key ~", self.sql)
+        self.assertIn("{0,119}", self.sql)
+
+    def test_existing_schema_columns_are_validated_after_creation(self):
+        self.assertIn("do $schema_validation$", self.sql)
+        self.assertIn("information_schema.columns", self.sql)
+        self.assertIn("v_actual.udt_name is distinct from v_expected.udt_name", self.sql)
+        self.assertIn("v_actual.is_nullable is distinct from v_expected.is_nullable", self.sql)
+        self.assertIn(
+            "v_actual.character_maximum_length is distinct from v_expected.max_length",
+            self.sql,
+        )
+        self.assertIn("incompatible schema", self.sql)
+
+    def test_existing_workspace_composite_index_is_validated(self):
+        self.assertIn("pg_catalog.pg_index", self.sql)
+        self.assertIn("i.indisunique", self.sql)
+        self.assertIn("i.indisvalid", self.sql)
+        self.assertIn("i.indisready", self.sql)
+        self.assertIn("incompatible or invalid index", self.sql)
+
+    def test_permission_check_requires_exact_pattern_and_validated_constraint(self):
+        self.assertIn("c.convalidated", self.sql)
+        self.assertIn("v_permission_check_validated is distinct from true", self.sql)
+        self.assertIn("^[a-z][a-z0-9_.:-]{0,119}$", self.sql)
+        self.assertIn("missing, unvalidated, or incompatible permission-key constraint", self.sql)
+
+    def test_critical_unique_and_foreign_keys_are_validated(self):
+        self.assertIn("fk_organization_membership_role_scope", self.sql)
+        self.assertIn("fk_workspace_membership_workspace_org", self.sql)
+        self.assertIn("fk_workspace_membership_org_user", self.sql)
+        self.assertIn("c.contype = 'u' and c.convalidated", self.sql)
+        self.assertIn("c.contype = 'f' and c.convalidated", self.sql)
+
+    def test_existing_guard_functions_are_checked_before_replacement(self):
+        self.assertEqual(self.sql.count("do $function_preflight$"), 2)
+        self.assertIn("refusing to replace it", self.sql)
+        self.assertIn("v_function.prosrc", self.sql)
+        self.assertIn("v_function.proconfig", self.sql)
+
     def test_platform_admin_is_not_a_tenant_workspace_role(self):
         self.assertIn(
             "check (role_key in ('owner', 'admin', 'editor', 'analyst', 'viewer'))",
