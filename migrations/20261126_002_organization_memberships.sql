@@ -245,7 +245,7 @@ BEGIN
         OR NOT ('search_path=pg_catalog, public' = ANY(COALESCE(v_function.proconfig, ARRAY[]::TEXT[])))
         OR position('System organization roles cannot be modified.' IN v_function.prosrc) = 0
         OR position('System organization roles cannot be deleted.' IN v_function.prosrc) = 0
-        OR position('OLD.is_system OR NEW.is_system' IN upper(v_function.prosrc)) = 0
+        OR position('OLD.IS_SYSTEM OR NEW.IS_SYSTEM' IN upper(v_function.prosrc)) = 0
     ) THEN
         RAISE EXCEPTION
             'Incompatible existing function public.guard_system_organization_roles(); refusing to replace it';
@@ -483,43 +483,53 @@ COMMIT;
            AND conname = 'uq_organization_roles_org_key'
            AND contype = 'u' AND convalidated
     ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint
-         WHERE conrelid = 'public.organization_roles'::regclass
-           AND conname = 'uq_organization_roles_id_org'
-           AND contype = 'u' AND convalidated
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_roles'::regclass
+           AND c.conname = 'uq_organization_roles_id_org'
+           AND c.contype = 'u' AND c.convalidated
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(id,organization_id)'
     ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint
-         WHERE conrelid = 'public.organization_role_permissions'::regclass
-           AND conname = 'uq_organization_role_permission'
-           AND contype = 'u' AND convalidated
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_role_permissions'::regclass
+           AND c.conname = 'uq_organization_role_permission'
+           AND c.contype = 'u' AND c.convalidated
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(role_id,permission_key)'
     ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint
-         WHERE conrelid = 'public.organization_memberships'::regclass
-           AND conname = 'uq_organization_membership_org_user'
-           AND contype = 'u' AND convalidated
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_memberships'::regclass
+           AND c.conname = 'uq_organization_membership_org_user'
+           AND c.contype = 'u' AND c.convalidated
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(organization_id,user_id)'
     ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint
-         WHERE conrelid = 'public.workspace_memberships'::regclass
-           AND conname = 'uq_workspace_membership_user'
-           AND contype = 'u' AND convalidated
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.workspace_memberships'::regclass
+           AND c.conname = 'uq_workspace_membership_user'
+           AND c.contype = 'u' AND c.convalidated
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(workspace_id,user_id)'
     ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint
-         WHERE conrelid = 'public.organization_memberships'::regclass
-           AND conname = 'fk_organization_membership_role_scope'
-           AND contype = 'f' AND convalidated
-           AND confrelid = 'public.organization_roles'::regclass
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_memberships'::regclass
+           AND c.conname = 'fk_organization_membership_role_scope'
+           AND c.contype = 'f' AND c.convalidated
+           AND c.confrelid = 'public.organization_roles'::regclass
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
+               'FOREIGNKEY(role_id,organization_id)REFERENCESpublic.organization_roles(id,organization_id)ONDELETERESTRICT'
     ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint
-         WHERE conrelid = 'public.workspace_memberships'::regclass
-           AND conname = 'fk_workspace_membership_workspace_org'
-           AND contype = 'f' AND convalidated
-           AND confrelid = 'public.workspaces'::regclass
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.workspace_memberships'::regclass
+           AND c.conname = 'fk_workspace_membership_workspace_org'
+           AND c.contype = 'f' AND c.convalidated
+           AND c.confrelid = 'public.workspaces'::regclass
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
+               'FOREIGNKEY(workspace_id,organization_id)REFERENCESpublic.workspaces(id,organization_id)ONDELETECASCADE'
     ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint
-         WHERE conrelid = 'public.workspace_memberships'::regclass
-           AND conname = 'fk_workspace_membership_org_user'
-           AND contype = 'f' AND convalidated
-           AND confrelid = 'public.organization_memberships'::regclass
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.workspace_memberships'::regclass
+           AND c.conname = 'fk_workspace_membership_org_user'
+           AND c.contype = 'f' AND c.convalidated
+           AND c.confrelid = 'public.organization_memberships'::regclass
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
+               'FOREIGNKEY(organization_id,user_id)REFERENCESpublic.organization_memberships(organization_id,user_id)ONDELETECASCADE'
     ) THEN
         RAISE EXCEPTION
             'Missing or incompatible organization membership key constraints; manual review required';
