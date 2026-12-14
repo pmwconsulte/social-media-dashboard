@@ -49,17 +49,15 @@ LEFT JOIN public.workspaces w ON w.id = e.id
 ORDER BY e.expected_slug;
 
 -- 4. Verify expected Owners without displaying email addresses or credentials.
-WITH expected_owners(id, expected_email) AS (
+WITH expected_owners(id) AS (
     VALUES
-      ('96a8116f-2ebc-4aa9-b253-cc5a1fb49428'::uuid, 'pmweng@gmail.com'),
-      ('531620c9-05ea-4546-83bd-f174420ea871'::uuid, 'pmwconsulte@gmail.com')
+      ('96a8116f-2ebc-4aa9-b253-cc5a1fb49428'::uuid),
+      ('531620c9-05ea-4546-83bd-f174420ea871'::uuid)
 )
 SELECT e.id AS expected_user_id, (u.id IS NOT NULL) AS found,
-       (lower(u.email) = lower(e.expected_email)) AS email_matches,
        u.role AS current_legacy_role, u.is_active, u.workspace_id,
        w.slug AS current_workspace_slug,
        CASE WHEN u.id IS NULL THEN 'MISSING'
-            WHEN lower(u.email) <> lower(e.expected_email) THEN 'IDENTITY_MISMATCH'
             WHEN u.role <> 'owner' THEN 'ROLE_REVIEW_REQUIRED'
             WHEN u.is_active IS NOT TRUE THEN 'INACTIVE_REVIEW_REQUIRED'
             ELSE 'OK' END AS result
@@ -101,9 +99,12 @@ SELECT
       JOIN public.social_accounts s ON s.id = p.social_account_id
       WHERE s.workspace_id = w.id) AS instagram_insights_28d_count,
     (SELECT COUNT(*) FROM public.facebook_instagram_links f
-      JOIN public.social_accounts s
-        ON s.id::text = f.social_account_id OR s.id = f.instagram_social_account_id
-      WHERE s.workspace_id = w.id) AS facebook_instagram_links_count,
+      WHERE EXISTS (
+        SELECT 1 FROM public.social_accounts s
+        WHERE s.workspace_id = w.id
+          AND (s.id::text = f.social_account_id
+               OR s.id = f.instagram_social_account_id)
+      )) AS facebook_instagram_links_count,
     (SELECT COUNT(*) FROM public.whatsapp_message_status_events e
       WHERE e.workspace_id = w.id) AS whatsapp_status_events_count,
     (SELECT COUNT(*) FROM public.whatsapp_phone_number_workspaces p
