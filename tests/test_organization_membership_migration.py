@@ -78,8 +78,8 @@ class OrganizationMembershipMigrationTests(unittest.TestCase):
         self.assertIn("fk_organization_membership_role_scope", self.sql)
         self.assertIn("fk_workspace_membership_workspace_org", self.sql)
         self.assertIn("fk_workspace_membership_org_user", self.sql)
-        self.assertIn("contype = 'u' and convalidated", self.sql)
-        self.assertIn("contype = 'f' and convalidated", self.sql)
+        self.assertIn("c.contype = 'u' and c.convalidated", self.sql)
+        self.assertIn("c.contype = 'f' and c.convalidated", self.sql)
 
     def test_existing_guard_functions_are_checked_before_replacement(self):
         self.assertEqual(self.sql.count("do $function_preflight$"), 2)
