@@ -100,6 +100,8 @@ def refresh_session_identity(session):
     user_id = session.get("user_id")
     workspace_id = session.get("workspace_id")
     workspace_slug = session.get("workspace_slug")
+    # Rebuilt from the database on every request; never trust a browser claim.
+    session.pop("organization_id", None)
 
     if user_id:
         conn = None
@@ -170,6 +172,7 @@ def refresh_session_identity(session):
                     return False
 
             session["role"] = effective_role
+            session["organization_id"] = db_organization_id
             return True
         finally:
             if conn:
@@ -230,27 +233,17 @@ def _session_permission_allowed(session, permission):
         )
         return bool(context and context.allows(permission, "platform"))
 
+    organization_id = session.get("organization_id")
+    if organization_id is None:
+        # refresh_session_identity has just rebuilt this value from the users
+        # and workspaces rows. A NULL value is the verified legacy-workspace path.
+        if permission.startswith(("platform.", "organization.")) or permission == "workspace.list":
+            return False
+        return has_permission(role, permission)
+
     from database import get_connection
     conn = get_connection()
     try:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT organization_id FROM workspaces WHERE id = %s LIMIT 1",
-                (session.get("workspace_id"),),
-            )
-            workspace = cur.fetchone()
-
-        if not workspace:
-            return False
-
-        organization_id = workspace[0]
-        if organization_id is None:
-            # This is the explicit legacy path. The identity and role have
-            # already been refreshed from the users table above.
-            if permission.startswith(("platform.", "organization.")) or permission == "workspace.list":
-                return False
-            return has_permission(role, permission)
-
         scope = (
             "organization"
             if permission.startswith("organization.") or permission == "workspace.list"
