@@ -85,8 +85,8 @@ jobs:
                   target = (root / member.name).resolve()
                   if root not in target.parents and target != root:
                       raise SystemExit("Archive contains an unsafe path.")
-                  if member.issym() or member.islnk():
-                      raise SystemExit("Links are not permitted in the backup archive.")
+                  if not (member.isfile() or member.isdir()):
+                      raise SystemExit("Only regular files and directories are permitted.")
               archive.extractall(root)
           toc = list(root.rglob("toc.dat"))
           if len(toc) != 1:
@@ -96,6 +96,11 @@ jobs:
 
       - name: Install PostgreSQL 18 client
         run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update
           sudo apt-get install -y postgresql-client-18
 
@@ -143,7 +148,7 @@ jobs:
             > "$RUNNER_TEMP/pmw-restore/organization_preflight.txt"
           echo "Read-only preflight completed."
 
-      - name: Upload sanitized validation reports only
+      - name: Upload validation reports only
         if: always()
         uses: actions/upload-artifact@v4
         with:
