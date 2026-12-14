@@ -32,6 +32,7 @@ from social_identity import (
     SocialIdentityConflict,
 )
 from social_account_policy import has_social_account_slot
+from organization_management import register_organization_management_routes
 
 
 def _linked_instagram_for_facebook(cur, facebook_account_id):
@@ -1347,6 +1348,7 @@ ACCOUNT_PAGE = """<!doctype html><html lang="pt"><head><meta charset="utf-8"><me
 def setup_auth(server: Flask):
     """Configure secure session authentication for the Dash server."""
     register_facebook_posts_route(server, get_connection, _token_cipher)
+    register_organization_management_routes(server, get_connection)
     secret_key = os.getenv("SECRET_KEY")
     if not secret_key:
         raise RuntimeError("SECRET_KEY não está configurada no ambiente.")
@@ -1458,7 +1460,7 @@ def setup_auth(server: Flask):
         noindex_paths = (
             "/login", "/signup", "/account", "/account/password", "/billing",
             "/logout", "/oauth/instagram", "/oauth/instagram/callback", "/instagram/inbox",
-            "/health", "/diagnostico-dados",
+            "/health", "/diagnostico-dados", "/organization",
         )
         if request.path in noindex_paths or request.path.startswith("/social-accounts/"):
             response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"

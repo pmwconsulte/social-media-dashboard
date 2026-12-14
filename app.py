@@ -1574,6 +1574,11 @@ app.layout = html.Div(
                                             "💳 Plano", id="botao-plano", href="/billing",
                                             style={"display": "inline-block", "padding": "9px 14px", "borderRadius": "9px", "background": COLORS["primary"], "color": COLORS["background"], "textDecoration": "none", "fontWeight": "700", "fontSize": "13px"},
                                         ),
+                                        html.A(
+                                            "🏢 Organização", id="botao-organizacao", href="/organization",
+                                            title="Consultar organização, workspaces e membros conforme as permissões",
+                                            style={"display": "inline-block", "padding": "9px 14px", "borderRadius": "9px", "background": "#334155", "color": "white", "textDecoration": "none", "fontWeight": "700", "fontSize": "13px"},
+                                        ),
                                     ],
                                     style={"display": "flex", "alignItems": "center", "gap": "8px", "flexWrap": "wrap"},
                                 ),
