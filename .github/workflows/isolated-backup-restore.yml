@@ -192,7 +192,21 @@ jobs:
               AND (SELECT COUNT(*) FROM public.organization_memberships) = 0
               AND (SELECT COUNT(*) FROM public.workspace_memberships) = 0
           " | grep -qx t
-          echo "Migration 005 rollback passed; original business records were retained."
+
+          # Compare original business-data counts with the pre-migration restore baseline.
+          psql -X -v ON_ERROR_STOP=1 -Atc "
+            SELECT 'workspaces=' || count(*) FROM public.workspaces
+            UNION ALL SELECT 'users=' || count(*) FROM public.users
+            UNION ALL SELECT 'social_accounts=' || count(*) FROM public.social_accounts
+            UNION ALL SELECT 'daily_metrics=' || count(*) FROM public.daily_metrics
+            UNION ALL SELECT 'whatsapp_messages=' || count(*) FROM public.whatsapp_messages
+            UNION ALL SELECT 'paypal_webhook_events=' || count(*) FROM public.paypal_webhook_events
+          " | sort > "$RUNNER_TEMP/pmw-restore/restore_counts_after_rollback.txt"
+
+          sort "$RUNNER_TEMP/pmw-restore/restore_counts.txt" > "$RUNNER_TEMP/pmw-restore/restore_counts_before_sorted.txt"
+          diff -u "$RUNNER_TEMP/pmw-restore/restore_counts_before_sorted.txt" "$RUNNER_TEMP/pmw-restore/restore_counts_after_rollback.txt"
+
+          echo "Migration 005 rollback passed; original business-data counts match the restored baseline."
 
       - name: Upload validation reports only
         if: always()
