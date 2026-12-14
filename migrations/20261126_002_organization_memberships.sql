@@ -214,11 +214,73 @@ BEGIN
        AND c.conname = 'ck_organization_role_permissions_key'
        AND c.contype = 'c';
 
-    -- Match the complete permitted key pattern; a broad expression such as
-    -- permission_key ~ '.*' must never be accepted as equivalent.
+    -- Match the complete permitted key pattern and reject broad expressions.
     IF v_permission_check IS NULL
        OR v_permission_check_validated IS DISTINCT FROM TRUE
-       OR position('^[a-z][a-z0-9_.:-]{0,119}
+       OR position('^[a-z][a-z0-9_.:-]{0,119}' IN v_permission_check) = 0 THEN
+        RAISE EXCEPTION
+            'Missing, unvalidated, or incompatible permission-key constraint on organization_role_permissions';
+    END IF;
+
+    -- Validate critical UNIQUE and FOREIGN KEY definitions, not just names.
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_roles'::regclass
+           AND c.conname = 'uq_organization_roles_org_key'
+           AND c.contype = 'u' AND c.convalidated
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(organization_id,role_key)'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_roles'::regclass
+           AND c.conname = 'uq_organization_roles_id_org'
+           AND c.contype = 'u' AND c.convalidated
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(id,organization_id)'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_role_permissions'::regclass
+           AND c.conname = 'uq_organization_role_permission'
+           AND c.contype = 'u' AND c.convalidated
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(role_id,permission_key)'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_memberships'::regclass
+           AND c.conname = 'uq_organization_membership_org_user'
+           AND c.contype = 'u' AND c.convalidated
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(organization_id,user_id)'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.workspace_memberships'::regclass
+           AND c.conname = 'uq_workspace_membership_user'
+           AND c.contype = 'u' AND c.convalidated
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(workspace_id,user_id)'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.organization_memberships'::regclass
+           AND c.conname = 'fk_organization_membership_role_scope'
+           AND c.contype = 'f' AND c.convalidated
+           AND c.confrelid = 'public.organization_roles'::regclass
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
+               'FOREIGNKEY(role_id,organization_id)REFERENCESpublic.organization_roles(id,organization_id)ONDELETERESTRICT'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.workspace_memberships'::regclass
+           AND c.conname = 'fk_workspace_membership_workspace_org'
+           AND c.contype = 'f' AND c.convalidated
+           AND c.confrelid = 'public.workspaces'::regclass
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
+               'FOREIGNKEY(workspace_id,organization_id)REFERENCESpublic.workspaces(id,organization_id)ONDELETECASCADE'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.workspace_memberships'::regclass
+           AND c.conname = 'fk_workspace_membership_org_user'
+           AND c.contype = 'f' AND c.convalidated
+           AND c.confrelid = 'public.organization_memberships'::regclass
+           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
+               'FOREIGNKEY(organization_id,user_id)REFERENCESpublic.organization_memberships(organization_id,user_id)ONDELETECASCADE'
+    ) THEN
+        RAISE EXCEPTION
+            'Missing or incompatible organization membership key constraints; manual review required';
+    END IF;
 END;
 $schema_validation$;
 
@@ -358,260 +420,6 @@ BEGIN
     END IF;
 END;
 $function_preflight$;
-
--- Protect permissions assigned to system organization roles.
-CREATE OR REPLACE FUNCTION public.guard_system_organization_role_permissions()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SET search_path = pg_catalog, public
-AS $function$
-DECLARE
-    v_is_system BOOLEAN;
-BEGIN
-    IF TG_OP = 'INSERT' THEN
-        SELECT is_system
-          INTO v_is_system
-          FROM public.organization_roles
-         WHERE id = NEW.role_id;
-
-        IF COALESCE(v_is_system, FALSE) THEN
-            RAISE EXCEPTION
-                'Permissions of system organization roles cannot be modified.'
-                USING ERRCODE = '42501';
-        END IF;
-
-        RETURN NEW;
-
-    ELSIF TG_OP = 'UPDATE' THEN
-        SELECT
-            EXISTS (
-                SELECT 1
-                  FROM public.organization_roles
-                 WHERE id = OLD.role_id
-                   AND is_system = TRUE
-            )
-            OR
-            EXISTS (
-                SELECT 1
-                  FROM public.organization_roles
-                 WHERE id = NEW.role_id
-                   AND is_system = TRUE
-            )
-          INTO v_is_system;
-
-        IF v_is_system THEN
-            RAISE EXCEPTION
-                'Permissions of system organization roles cannot be modified.'
-                USING ERRCODE = '42501';
-        END IF;
-
-        RETURN NEW;
-
-    ELSIF TG_OP = 'DELETE' THEN
-        SELECT is_system
-          INTO v_is_system
-          FROM public.organization_roles
-         WHERE id = OLD.role_id;
-
-        IF COALESCE(v_is_system, FALSE) THEN
-            RAISE EXCEPTION
-                'Permissions of system organization roles cannot be deleted.'
-                USING ERRCODE = '42501';
-        END IF;
-
-        RETURN OLD;
-    END IF;
-
-    RETURN NULL;
-END;
-$function$;
-
-DO $trigger$
-DECLARE
-    v_valid_trigger BOOLEAN;
-    v_existing_trigger BOOLEAN;
-BEGIN
-    SELECT EXISTS (
-        SELECT 1
-        FROM pg_catalog.pg_trigger
-        WHERE tgname = 'trg_guard_system_organization_role_permissions'
-          AND tgrelid = 'public.organization_role_permissions'::regclass
-          AND NOT tgisinternal
-          AND tgfoid = 'public.guard_system_organization_role_permissions()'::regprocedure
-          AND tgtype = 31
-          AND tgenabled = 'O'
-    )
-    INTO v_valid_trigger;
-
-    IF v_valid_trigger THEN
-        NULL;
-    ELSE
-        SELECT EXISTS (
-            SELECT 1
-            FROM pg_catalog.pg_trigger
-            WHERE tgname = 'trg_guard_system_organization_role_permissions'
-              AND tgrelid = 'public.organization_role_permissions'::regclass
-              AND NOT tgisinternal
-        )
-        INTO v_existing_trigger;
-
-        IF v_existing_trigger THEN
-            RAISE EXCEPTION
-                'Incompatible existing trigger: trg_guard_system_organization_role_permissions. Manual review required.';
-        END IF;
-
-        CREATE TRIGGER trg_guard_system_organization_role_permissions
-        BEFORE INSERT OR UPDATE OR DELETE
-        ON public.organization_role_permissions
-        FOR EACH ROW
-        EXECUTE FUNCTION public.guard_system_organization_role_permissions();
-    END IF;
-END;
-$trigger$;
-
-COMMIT;
- IN v_permission_check) = 0 THEN
-        RAISE EXCEPTION
-            'Missing, unvalidated, or incompatible permission-key constraint on organization_role_permissions';
-    END IF;
-
-    -- Validate the critical relational constraints by catalog identity,
-    -- type, validation state, and referenced relations.
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint
-         WHERE conrelid = 'public.organization_roles'::regclass
-           AND conname = 'uq_organization_roles_org_key'
-           AND contype = 'u' AND convalidated
-    ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint c
-         WHERE c.conrelid = 'public.organization_roles'::regclass
-           AND c.conname = 'uq_organization_roles_id_org'
-           AND c.contype = 'u' AND c.convalidated
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(id,organization_id)'
-    ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint c
-         WHERE c.conrelid = 'public.organization_role_permissions'::regclass
-           AND c.conname = 'uq_organization_role_permission'
-           AND c.contype = 'u' AND c.convalidated
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(role_id,permission_key)'
-    ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint c
-         WHERE c.conrelid = 'public.organization_memberships'::regclass
-           AND c.conname = 'uq_organization_membership_org_user'
-           AND c.contype = 'u' AND c.convalidated
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(organization_id,user_id)'
-    ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint c
-         WHERE c.conrelid = 'public.workspace_memberships'::regclass
-           AND c.conname = 'uq_workspace_membership_user'
-           AND c.contype = 'u' AND c.convalidated
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') = 'UNIQUE(workspace_id,user_id)'
-    ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint c
-         WHERE c.conrelid = 'public.organization_memberships'::regclass
-           AND c.conname = 'fk_organization_membership_role_scope'
-           AND c.contype = 'f' AND c.convalidated
-           AND c.confrelid = 'public.organization_roles'::regclass
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
-               'FOREIGNKEY(role_id,organization_id)REFERENCESpublic.organization_roles(id,organization_id)ONDELETERESTRICT'
-    ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint c
-         WHERE c.conrelid = 'public.workspace_memberships'::regclass
-           AND c.conname = 'fk_workspace_membership_workspace_org'
-           AND c.contype = 'f' AND c.convalidated
-           AND c.confrelid = 'public.workspaces'::regclass
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
-               'FOREIGNKEY(workspace_id,organization_id)REFERENCESpublic.workspaces(id,organization_id)ONDELETECASCADE'
-    ) OR NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint c
-         WHERE c.conrelid = 'public.workspace_memberships'::regclass
-           AND c.conname = 'fk_workspace_membership_org_user'
-           AND c.contype = 'f' AND c.convalidated
-           AND c.confrelid = 'public.organization_memberships'::regclass
-           AND replace(pg_catalog.pg_get_constraintdef(c.oid), ' ', '') =
-               'FOREIGNKEY(organization_id,user_id)REFERENCESpublic.organization_memberships(organization_id,user_id)ONDELETECASCADE'
-    ) THEN
-        RAISE EXCEPTION
-            'Missing or incompatible organization membership key constraints; manual review required';
-    END IF;
-END;
-$schema_validation$;
-
-
--- Protect system organization roles from direct modification or deletion.
--- Organization deletion is restricted; use the approved logical closure process.
-CREATE OR REPLACE FUNCTION public.guard_system_organization_roles()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SET search_path = pg_catalog, public
-AS $function$
-BEGIN
-    IF TG_OP = 'UPDATE' THEN
-        IF OLD.is_system OR NEW.is_system THEN
-            RAISE EXCEPTION
-                'System organization roles cannot be modified.'
-                USING ERRCODE = '42501';
-        END IF;
-
-        RETURN NEW;
-    END IF;
-
-    IF TG_OP = 'DELETE' THEN
-        IF OLD.is_system THEN
-            RAISE EXCEPTION
-                'System organization roles cannot be deleted.'
-                USING ERRCODE = '42501';
-        END IF;
-
-        RETURN OLD;
-    END IF;
-
-    RETURN NULL;
-END;
-$function$;
-
-DO $trigger$
-DECLARE
-    v_valid_trigger BOOLEAN;
-    v_existing_trigger BOOLEAN;
-BEGIN
-    SELECT EXISTS (
-        SELECT 1
-        FROM pg_catalog.pg_trigger
-        WHERE tgname = 'trg_guard_system_organization_roles'
-          AND tgrelid = 'public.organization_roles'::regclass
-          AND NOT tgisinternal
-          AND tgfoid = 'public.guard_system_organization_roles()'::regprocedure
-          AND tgtype = 27
-          AND tgenabled = 'O'
-    )
-    INTO v_valid_trigger;
-
-    IF v_valid_trigger THEN
-        NULL;
-    ELSE
-        SELECT EXISTS (
-            SELECT 1
-            FROM pg_catalog.pg_trigger
-            WHERE tgname = 'trg_guard_system_organization_roles'
-              AND tgrelid = 'public.organization_roles'::regclass
-              AND NOT tgisinternal
-        )
-        INTO v_existing_trigger;
-
-        IF v_existing_trigger THEN
-            RAISE EXCEPTION
-                'Incompatible existing trigger: trg_guard_system_organization_roles. Manual review required.';
-        END IF;
-
-        CREATE TRIGGER trg_guard_system_organization_roles
-        BEFORE UPDATE OR DELETE ON public.organization_roles
-        FOR EACH ROW
-        EXECUTE FUNCTION public.guard_system_organization_roles();
-    END IF;
-END;
-$trigger$;
-
 
 -- Protect permissions assigned to system organization roles.
 CREATE OR REPLACE FUNCTION public.guard_system_organization_role_permissions()
