@@ -75,6 +75,7 @@ def register_organization_management_routes(server, connection_factory):
     @server.get("/organization")
     @require_permission("organization.read")
     @require_permission("workspace.list")
+    @require_permission("organization.members.read")
     def organization_management():
         organization_id = session.get("organization_id")
         user_id = session.get("user_id")
