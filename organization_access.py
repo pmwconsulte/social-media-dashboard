@@ -106,6 +106,78 @@ def can_access_workspace_membership(
     return workspace_role_allows(workspace_role, permission)
 
 
+def get_workspace_membership_role(conn, user_id, workspace_id):
+    """Return the effective workspace role only when both memberships are active.
+
+    The organization must also be active and its membership role must grant
+    workspace.list. Missing, inactive, unknown or inconsistent membership
+    data fails closed. The caller owns transaction and connection lifecycle.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            """SELECT o.status,
+                      om.is_active,
+                      r.role_key,
+                      COALESCE(
+                          ARRAY_AGG(p.permission_key)
+                              FILTER (WHERE p.permission_key IS NOT NULL),
+                          ARRAY[]::VARCHAR[]
+                      ),
+                      wm.is_active,
+                      wm.role_key
+               FROM workspaces w
+               JOIN public.organizations o
+                 ON o.id = w.organization_id
+               JOIN organization_memberships om
+                 ON om.organization_id = w.organization_id
+                AND om.user_id = %s
+               JOIN organization_roles r
+                 ON r.id = om.role_id
+                AND r.organization_id = om.organization_id
+               LEFT JOIN organization_role_permissions p
+                 ON p.role_id = r.id
+               JOIN workspace_memberships wm
+                 ON wm.workspace_id = w.id
+                AND wm.organization_id = w.organization_id
+                AND wm.user_id = om.user_id
+               WHERE w.id = %s
+               GROUP BY o.status, om.is_active, r.role_key,
+                        wm.is_active, wm.role_key
+               LIMIT 1""",
+            (str(user_id), str(workspace_id)),
+        )
+        row = cur.fetchone()
+
+    if not row:
+        return None
+
+    (
+        organization_status,
+        organization_active,
+        organization_role,
+        organization_permissions,
+        workspace_active,
+        workspace_role,
+    ) = row
+
+    if organization_status != "active":
+        return None
+    if organization_active is not True or workspace_active is not True:
+        return None
+    if not has_organization_permission(
+        organization_role,
+        "workspace.list",
+        custom_permissions=frozenset(organization_permissions or ()),
+    ):
+        return None
+
+    from security_rbac import VALID_ROLES
+    if not isinstance(workspace_role, str):
+        return None
+    normalized_role = workspace_role.strip().lower()
+    return normalized_role if normalized_role in VALID_ROLES - {"platform_admin"} else None
+
+
 def ensure_system_organization_roles(conn, organization_id):
     """Create protected preset roles without storing mutable permissions.
 

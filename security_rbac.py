@@ -158,7 +158,18 @@ def refresh_session_identity(session):
             if normalized_db_role == "platform_admin":
                 session.clear()
                 return False
-            session["role"] = normalized_db_role
+
+            effective_role = normalized_db_role
+            if db_organization_id is not None:
+                from organization_access import get_workspace_membership_role
+                effective_role = get_workspace_membership_role(
+                    conn, user_id, db_workspace_id
+                )
+                if effective_role is None:
+                    session.clear()
+                    return False
+
+            session["role"] = effective_role
             return True
         finally:
             if conn:

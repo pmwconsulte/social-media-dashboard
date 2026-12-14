@@ -105,6 +105,51 @@ class _FakeConnection:
         return self.fake_cursor
 
 
+class WorkspaceMembershipRoleTests(unittest.TestCase):
+    def test_active_dual_membership_returns_effective_workspace_role(self):
+        from organization_access import get_workspace_membership_role
+
+        conn = _FakeConnection((
+            "active", True, "member", [], True, "editor"
+        ))
+        self.assertEqual(
+            get_workspace_membership_role(conn, "user-id", "workspace-id"),
+            "editor",
+        )
+        self.assertEqual(
+            conn.fake_cursor.params, ("user-id", "workspace-id")
+        )
+
+    def test_missing_or_inactive_membership_fails_closed(self):
+        from organization_access import get_workspace_membership_role
+
+        cases = (
+            None,
+            ("suspended", True, "owner", [], True, "owner"),
+            ("active", False, "owner", [], True, "owner"),
+            ("active", True, "owner", [], False, "owner"),
+            ("active", True, "member", [], True, "platform_admin"),
+            ("active", True, "member", [], True, None),
+        )
+        for row in cases:
+            with self.subTest(row=row):
+                self.assertIsNone(
+                    get_workspace_membership_role(
+                        _FakeConnection(row), "user-id", "workspace-id"
+                    )
+                )
+
+    def test_organization_role_must_grant_workspace_list(self):
+        from organization_access import get_workspace_membership_role
+
+        conn = _FakeConnection((
+            "active", True, "custom_restricted", [], True, "viewer"
+        ))
+        self.assertIsNone(
+            get_workspace_membership_role(conn, "user-id", "workspace-id")
+        )
+
+
 class OrganizationAccessQueryTests(unittest.TestCase):
     def test_missing_organization_membership_denies_permission(self):
         from organization_access import user_has_organization_permission
