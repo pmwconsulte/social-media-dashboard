@@ -1,0 +1,194 @@
+name: Resume organization migration in production
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Confirm the approved production recovery"
+        required: true
+        type: choice
+        options:
+          - RESUME_PRODUCTION_MIGRATION
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pmw-production-organization-migration
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: ${{ inputs.confirm == 'RESUME_PRODUCTION_MIGRATION' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.PMW_PROD_DATABASE_URL }}
+      PGSSLMODE: require
+      PGCONNECT_TIMEOUT: "15"
+    steps:
+      - name: Checkout recovery files
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Verify production connection secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${DATABASE_URL:-}" || { echo "::error::PMW_PROD_DATABASE_URL is missing."; exit 1; }
+          echo "Production connection secret is present."
+
+      - name: Verify partial migration state and approved production baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" <<'SQL'
+          DO $preflight$
+          DECLARE
+              v_count INTEGER;
+          BEGIN
+              IF current_database() <> 'social_media_9pfo' THEN
+                  RAISE EXCEPTION 'Unexpected database target; recovery blocked.';
+              END IF;
+
+              IF to_regclass('public.organizations') IS NULL
+                 OR to_regclass('public.organization_roles') IS NULL
+                 OR to_regclass('public.organization_role_permissions') IS NULL
+                 OR to_regclass('public.organization_memberships') IS NULL
+                 OR to_regclass('public.workspace_memberships') IS NULL
+                 OR NOT EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema='public' AND table_name='workspaces'
+                      AND column_name='organization_id'
+                 )
+                 OR NOT EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema='public' AND table_name='organization_memberships'
+                      AND column_name='is_primary_owner'
+                 )
+                 OR NOT EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema='public' AND table_name='organizations'
+                      AND column_name='status'
+                 ) THEN
+                  RAISE EXCEPTION 'Required organization schema 001-004 is incomplete.';
+              END IF;
+
+              IF EXISTS (SELECT 1 FROM public.organizations)
+                 OR EXISTS (SELECT 1 FROM public.organization_roles)
+                 OR EXISTS (SELECT 1 FROM public.organization_role_permissions)
+                 OR EXISTS (SELECT 1 FROM public.organization_memberships)
+                 OR EXISTS (SELECT 1 FROM public.workspace_memberships) THEN
+                  RAISE EXCEPTION 'Organization data is not in the expected empty partial-migration state.';
+              END IF;
+
+              SELECT COUNT(*) INTO v_count FROM public.workspaces;
+              IF v_count <> 3 THEN
+                  RAISE EXCEPTION 'Expected exactly 3 workspaces; found %.', v_count;
+              END IF;
+
+              IF EXISTS (
+                  SELECT 1
+                  FROM (VALUES
+                    ('be43b2c9-4bbc-40a8-8f46-c67b53e2ace7'::UUID, 'pmw-consultoria-98fdcf3f'),
+                    ('746181b5-a798-4f0e-805e-b379d713ca9c'::UUID, 'pmw-consult-02778e56'),
+                    ('9e28c16c-63af-458b-b403-4f09d34df8d9'::UUID, 'pmw-default')
+                  ) AS expected(id, slug)
+                  LEFT JOIN public.workspaces w ON w.id=expected.id
+                  WHERE w.id IS NULL OR w.slug IS DISTINCT FROM expected.slug
+                     OR w.organization_id IS NOT NULL
+              ) THEN
+                  RAISE EXCEPTION 'Workspace IDs, slugs, or unassigned state differ from the approved baseline.';
+              END IF;
+
+              SELECT COUNT(*) INTO v_count FROM public.users;
+              IF v_count <> 2 THEN
+                  RAISE EXCEPTION 'Expected exactly 2 users; found %.', v_count;
+              END IF;
+
+              IF EXISTS (
+                  SELECT 1
+                  FROM (VALUES
+                    ('96a8116f-2ebc-4aa9-b253-cc5a1fb49428'::UUID, DATE '2026-10-08'),
+                    ('531620c9-05ea-4546-83bd-f174420ea871'::UUID, DATE '2026-10-13')
+                  ) AS expected(id, created_date)
+                  LEFT JOIN public.users u ON u.id=expected.id
+                  WHERE u.id IS NULL OR u.created_at::DATE IS DISTINCT FROM expected.created_date
+                     OR u.role IS DISTINCT FROM 'owner' OR u.is_active IS DISTINCT FROM TRUE
+                     OR u.workspace_id IS DISTINCT FROM 'be43b2c9-4bbc-40a8-8f46-c67b53e2ace7'::UUID
+              ) THEN
+                  RAISE EXCEPTION 'Audited user identity, role, active state, or workspace mapping changed.';
+              END IF;
+
+              SELECT COUNT(*) INTO v_count
+              FROM public.workspaces
+              WHERE subscription_status='active' AND subscription_plan='starter'
+                AND payment_provider='paypal' AND subscription_id IS NOT NULL;
+              IF v_count <> 1 OR NOT EXISTS (
+                  SELECT 1 FROM public.workspaces
+                  WHERE id='be43b2c9-4bbc-40a8-8f46-c67b53e2ace7'::UUID
+                    AND slug='pmw-consultoria-98fdcf3f'
+                    AND subscription_status='active' AND subscription_plan='starter'
+                    AND payment_provider='paypal' AND subscription_id IS NOT NULL
+              ) THEN
+                  RAISE EXCEPTION 'Approved active Starter PayPal subscription check failed.';
+              END IF;
+
+              IF NOT EXISTS (
+                  SELECT 1 FROM pg_trigger
+                  WHERE tgrelid='public.organization_roles'::regclass
+                    AND tgname='trg_guard_system_organization_roles' AND NOT tgisinternal
+                    AND tgenabled='O'
+              ) OR NOT EXISTS (
+                  SELECT 1 FROM pg_trigger
+                  WHERE tgrelid='public.organization_role_permissions'::regclass
+                    AND tgname='trg_guard_system_organization_role_permissions' AND NOT tgisinternal
+                    AND tgenabled='O'
+              ) THEN
+                  RAISE EXCEPTION 'Expected system-role protection triggers are missing or disabled.';
+              END IF;
+          END
+          $preflight$;
+          SQL
+          echo "Partial migration state and production baseline verified."
+
+      - name: Apply only migration 005 (transactional backfill)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s migrations/20261214_005_organization_data_backfill.sql
+          psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" -f migrations/20261214_005_organization_data_backfill.sql
+          echo "Migration 005 committed."
+
+      - name: Run six read-only postflight assertions
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(psql -X -v ON_ERROR_STOP=1 -At -F '|' "$DATABASE_URL" -f migrations/preflight/20261214_005_organization_data_backfill_postflight.sql)"
+          printf '%s\n' "$output" | awk -F'|' '
+            $1 ~ /^(organization_exists|three_original_workspaces_assigned|five_protected_system_roles|two_owners_one_primary|two_verified_workspace_memberships|organization_starter_billing_mirror)$/ {
+              if ($2 != "t") failed=1
+              seen++
+            }
+            END { if (failed || seen != 6) exit 1 }
+          '
+          echo "All six postflight assertions passed."
+
+      - name: Verify final production data counts
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -At "$DATABASE_URL" <<'SQL'
+          SELECT
+            current_database(),
+            (SELECT COUNT(*) FROM public.organizations WHERE slug='pmw-consultoria') AS organizations,
+            (SELECT COUNT(*) FROM public.workspaces WHERE organization_id IS NOT NULL) AS assigned_workspaces,
+            (SELECT COUNT(*) FROM public.organization_roles WHERE is_system IS TRUE) AS system_roles,
+            (SELECT COUNT(*) FROM public.organization_memberships WHERE is_primary_owner IS TRUE) AS primary_owners,
+            (SELECT COUNT(*) FROM public.workspace_memberships) AS workspace_memberships,
+            (SELECT COUNT(*) FROM public.users) AS users,
+            (SELECT COUNT(*) FROM public.social_accounts) AS social_accounts,
+            (SELECT COUNT(*) FROM public.daily_metrics) AS daily_metrics,
+            (SELECT COUNT(*) FROM public.whatsapp_messages) AS whatsapp_messages;
+          SQL
