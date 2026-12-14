@@ -167,8 +167,13 @@ jobs:
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -At -f migrations/preflight/20261214_005_organization_data_backfill_postflight.sql \
             | tee "$RUNNER_TEMP/pmw-restore/organization_backfill_postflight.txt"
-          if ! awk -F'|' '/^(organization_exists|three_original_workspaces_assigned|five_protected_system_roles|two_owners_one_primary|two_verified_workspace_memberships|organization_starter_billing_mirror)\\|/ { if ($2 != "t") failed=1; seen++ } END { exit (failed || seen != 6) }' \
-            "$RUNNER_TEMP/pmw-restore/organization_backfill_postflight.txt"; then
+          if ! awk -F'|' '
+            $1 ~ /^(organization_exists|three_original_workspaces_assigned|five_protected_system_roles|two_owners_one_primary|two_verified_workspace_memberships|organization_starter_billing_mirror)$/ {
+              if ($2 != "t") failed=1
+              seen++
+            }
+            END { exit (failed || seen != 6) }
+          ' "$RUNNER_TEMP/pmw-restore/organization_backfill_postflight.txt"; then
             echo "::error::One or more migration 005 acceptance checks failed."
             exit 1
           fi
