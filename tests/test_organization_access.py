@@ -143,7 +143,7 @@ class WorkspaceMembershipRoleTests(unittest.TestCase):
         from organization_access import get_workspace_membership_role
 
         conn = _FakeConnection((
-            "active", True, "billing_manager", [], True, "viewer"
+            "active", True, "custom_restricted", [], True, "viewer"
         ))
         self.assertIsNone(
             get_workspace_membership_role(conn, "user-id", "workspace-id")
