@@ -142,6 +142,29 @@ jobs:
             psql -X -v ON_ERROR_STOP=1 -f "$migration"
           done
 
+      - name: Capture read-only primary-owner identity report
+        run: |
+          set -euo pipefail
+          {
+            echo "users_in_backup:"
+            psql -X -v ON_ERROR_STOP=1 -AtF '|' -c "
+              SELECT u.id::text,
+                     COALESCE(u.created_at::text, ''),
+                     COALESCE(u.role, ''),
+                     COALESCE(u.is_active::text, ''),
+                     COALESCE(w.slug, '<sem_workspace>')
+              FROM public.users u
+              LEFT JOIN public.workspaces w ON w.id = u.workspace_id
+              ORDER BY u.created_at, u.id
+            "
+            psql -X -v ON_ERROR_STOP=1 -Atc "
+              SELECT 'users_created_on_2026_10_08=' || COUNT(*)
+              FROM public.users
+              WHERE created_at::date = DATE '2026-10-08'
+            "
+          } | tee "$RUNNER_TEMP/pmw-restore/primary_owner_identity.txt"
+          echo "Read-only user identity report completed."
+
       - name: Run read-only organization preflight
         run: |
           set -euo pipefail
@@ -157,6 +180,7 @@ jobs:
           path: |
             ${{ runner.temp }}/pmw-restore/restore_counts.txt
             ${{ runner.temp }}/pmw-restore/organization_preflight.txt
+            ${{ runner.temp }}/pmw-restore/primary_owner_identity.txt
           if-no-files-found: ignore
           retention-days: 3
 
