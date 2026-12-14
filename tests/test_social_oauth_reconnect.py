@@ -74,7 +74,19 @@ def oauth_client(monkeypatch):
             self.query = query
 
         def fetchone(self):
-            return ("workspace-test-id",)
+            if "FROM users u" in self.query:
+                return (
+                    "owner",
+                    "workspace-test-id",
+                    True,
+                    "workspace-test",
+                    "owner-hash-test",
+                    None,
+                    None,
+                )
+            if "SELECT id FROM workspaces" in self.query:
+                return ("workspace-test-id",)
+            return None
 
     class AdminConnection:
         def cursor(self):
@@ -98,13 +110,13 @@ def oauth_client(monkeypatch):
 
     with client.session_transaction() as sess:
         sess["authenticated"] = True
-        sess["username"] = "test-admin"
-        sess["user_id"] = None
+        sess["username"] = "test-owner"
+        sess["user_id"] = "user-test-id"
         sess["workspace_id"] = "workspace-test-id"
         sess["workspace_slug"] = "workspace-test"
-        sess["role"] = "platform_admin"
+        sess["role"] = "owner"
         sess["credential_fingerprint"] = credential_fingerprint(
-            "admin-hash-test", "test-secret-key"
+            "owner-hash-test", "test-secret-key"
         )
         sess["instagram_oauth_state"] = "state-test"
         sess["instagram_oauth_workspace"] = "workspace-test"

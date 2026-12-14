@@ -74,7 +74,7 @@ def inbox_client(monkeypatch):
             self.query = query
             self.params = params
         def fetchone(self):
-            return ("owner", "workspace-test-id", True, "workspace-test", "test-password-hash")
+            return ("owner", "workspace-test-id", True, "workspace-test", "test-password-hash", None, None)
 
     class AdminWorkspaceConnection:
         def cursor(self):
