@@ -144,4 +144,91 @@ SELECT
     ) AS distinct_paypal_subscription_count
 FROM public.workspaces;
 
+
+
+-- 10. Strictly validate the approved owner-to-workspace mapping.
+-- Account 1 remains the primary owner; Account 2 remains an owner.
+-- Both currently belong only to the paid Starter workspace.
+WITH expected_owners(user_id, expected_workspace_id, expected_created_at) AS (
+    VALUES
+      (
+        '96a8116f-2ebc-4aa9-b253-cc5a1fb49428'::uuid,
+        'be43b2c9-4bbc-40a8-8f46-c67b53e2ace7'::uuid,
+        TIMESTAMPTZ '2026-10-08 17:02:46.292782'
+      ),
+      (
+        '531620c9-05ea-4546-83bd-f174420ea871'::uuid,
+        'be43b2c9-4bbc-40a8-8f46-c67b53e2ace7'::uuid,
+        TIMESTAMPTZ '2026-10-13 14:19:02.408711'
+      )
+)
+SELECT e.user_id,
+       (u.id IS NOT NULL) AS found,
+       (u.created_at = e.expected_created_at) AS creation_timestamp_matches,
+       (u.role = 'owner') AS legacy_owner_role_matches,
+       (u.is_active IS TRUE) AS user_is_active,
+       (u.workspace_id = e.expected_workspace_id) AS workspace_association_matches,
+       (w.slug = 'pmw-consultoria-98fdcf3f') AS expected_workspace_slug_matches,
+       CASE
+         WHEN u.id IS NULL THEN 'BLOCK_MISSING_USER'
+         WHEN u.created_at IS DISTINCT FROM e.expected_created_at THEN 'BLOCK_CREATION_TIMESTAMP_MISMATCH'
+         WHEN u.role IS DISTINCT FROM 'owner' THEN 'BLOCK_LEGACY_ROLE_MISMATCH'
+         WHEN u.is_active IS DISTINCT FROM TRUE THEN 'BLOCK_INACTIVE_USER'
+         WHEN u.workspace_id IS DISTINCT FROM e.expected_workspace_id THEN 'BLOCK_WORKSPACE_ASSOCIATION_MISMATCH'
+         WHEN w.slug IS DISTINCT FROM 'pmw-consultoria-98fdcf3f' THEN 'BLOCK_WORKSPACE_SLUG_MISMATCH'
+         ELSE 'OK'
+       END AS result
+FROM expected_owners e
+LEFT JOIN public.users u ON u.id = e.user_id
+LEFT JOIN public.workspaces w ON w.id = u.workspace_id
+ORDER BY e.user_id;
+
+-- 11. Confirm the exact paid Starter subscription is attached to the approved
+-- workspace. Only booleans are returned; the provider reference is never shown.
+SELECT
+    (subscription_status = 'active') AS starter_status_is_active,
+    (subscription_plan = 'starter') AS starter_plan_matches,
+    (payment_provider = 'paypal') AS payment_provider_matches,
+    (subscription_id IS NOT NULL) AS subscription_reference_present,
+    (trial_started_at IS NOT NULL OR trial_ends_at IS NOT NULL) AS trial_dates_present
+FROM public.workspaces
+WHERE id = 'be43b2c9-4bbc-40a8-8f46-c67b53e2ace7'::uuid
+  AND slug = 'pmw-consultoria-98fdcf3f';
+
+-- 12. Before the data-seeding migration, no organization or workspace
+-- memberships or organization roles should have been created.
+SELECT
+    (SELECT COUNT(*) FROM public.organization_memberships) AS organization_memberships_before_seed,
+    (SELECT COUNT(*) FROM public.workspace_memberships) AS workspace_memberships_before_seed,
+    (SELECT COUNT(*) FROM public.organization_roles) AS organization_roles_before_seed,
+    (SELECT COUNT(*) FROM public.organization_role_permissions) AS organization_role_permissions_before_seed;
+
+-- 13. Verify lifecycle and primary-owner schema contracts required by seeding.
+SELECT
+    EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'organization_memberships'
+          AND column_name = 'is_primary_owner'
+          AND data_type = 'boolean'
+          AND is_nullable = 'NO'
+    ) AS primary_owner_column_ready,
+    EXISTS (
+        SELECT 1 FROM pg_catalog.pg_indexes
+        WHERE schemaname = 'public'
+          AND tablename = 'organization_memberships'
+          AND indexname = 'uq_organization_single_primary_owner'
+          AND indexdef ILIKE '%UNIQUE%'
+          AND indexdef ILIKE '%WHERE (is_primary_owner = true)%'
+    ) AS unique_primary_owner_index_ready,
+    EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'organizations'
+          AND column_name = 'status'
+          AND data_type = 'character varying'
+          AND character_maximum_length = 20
+          AND is_nullable = 'NO'
+    ) AS organization_lifecycle_column_ready;
+
 ROLLBACK;
