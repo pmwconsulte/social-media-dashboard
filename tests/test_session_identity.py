@@ -113,11 +113,36 @@ class RefreshSessionIdentityTests(unittest.TestCase):
             "stored-password-hash",
         ))
 
-        with patch("database.get_connection", return_value=conn):
+        with patch("database.get_connection", return_value=conn), patch(
+            "organization_access.get_workspace_membership_role",
+            return_value="editor",
+        ) as get_membership_role:
             self.assertTrue(refresh_session_identity(session))
 
-        self.assertEqual(session["role"], "admin")
+        get_membership_role.assert_called_once_with(
+            conn, "user-id", "workspace-id"
+        )
+        self.assertEqual(session["role"], "editor")
         self.assertTrue(session["authenticated"])
+        self.assertTrue(conn.closed)
+
+    def test_inactive_or_missing_workspace_membership_clears_tenant_session(self):
+        session = make_tenant_session()
+        conn = FakeConnection((
+            "admin", "workspace-id", True, "workspace-slug",
+            "stored-password-hash",
+        ))
+
+        with patch("database.get_connection", return_value=conn), patch(
+            "organization_access.get_workspace_membership_role",
+            return_value=None,
+        ) as get_membership_role:
+            self.assertFalse(refresh_session_identity(session))
+
+        get_membership_role.assert_called_once_with(
+            conn, "user-id", "workspace-id"
+        )
+        self.assertEqual(session, {})
         self.assertTrue(conn.closed)
 
     def test_invalid_tenant_identity_clears_session(self):
@@ -225,9 +250,12 @@ class RefreshSessionIdentityTests(unittest.TestCase):
             None,
         ))
 
-        with patch("database.get_connection", return_value=conn):
+        with patch("database.get_connection", return_value=conn), patch(
+            "organization_access.get_workspace_membership_role"
+        ) as get_membership_role:
             self.assertTrue(refresh_session_identity(session))
 
+        get_membership_role.assert_not_called()
         self.assertEqual(session["role"], "viewer")
         self.assertTrue(session["authenticated"])
         self.assertTrue(conn.closed)
