@@ -1,12 +1,14 @@
-name: Restore production backup in isolated PostgreSQL
+name: Isolated production backup restore and migration validation
 
 on:
   workflow_dispatch:
     inputs:
-      backup_base64:
-        description: "Base64 do backup comprimido de 14/12 (não guardar no repositório)"
+      confirm:
+        description: "Confirm isolated restore only; production will not be contacted"
         required: true
-        type: string
+        type: choice
+        options:
+          - RESTORE_ONLY
 
 permissions:
   contents: read
@@ -17,6 +19,7 @@ concurrency:
 
 jobs:
   restore-and-validate:
+    if: ${{ inputs.confirm == 'RESTORE_ONLY' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -24,7 +27,7 @@ jobs:
         image: postgres:18
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_PASSWORD: disposable_only
           POSTGRES_DB: postgres
         ports:
           - 5432:5432
@@ -37,87 +40,90 @@ jobs:
       PGHOST: localhost
       PGPORT: "5432"
       PGUSER: postgres
-      PGPASSWORD: postgres
+      PGPASSWORD: disposable_only
       PGDATABASE: pmw_restore_test
-      BACKUP_B64: ${{ inputs.backup_base64 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Install PostgreSQL client
+      - name: Verify backup secret exists without printing it
+        env:
+          BACKUP_B64: ${{ secrets.PMW_PROD_BACKUP_B64 }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client-18
-
-      - name: Decode and inspect backup without logging its contents
-        run: |
-          python - <<'PY'
-          import base64
-          import os
-          from pathlib import Path
-
-          raw = base64.b64decode(os.environ["BACKUP_B64"], validate=True)
-          if not raw.startswith(b"\x1f\x8b"):
-              raise SystemExit("Backup inválido: gzip não identificado.")
-          if len(raw) > 100 * 1024 * 1024:
-              raise SystemExit("Backup excede o limite de segurança de 100 MB.")
-          Path("/tmp/pmw-backup.tar.gz").write_bytes(raw)
-          print(f"Backup recebido: {len(raw)} bytes comprimidos.")
-          PY
+          if [ -z "$BACKUP_B64" ]; then
+            echo "::error::Configure repository secret PMW_PROD_BACKUP_B64 before running this workflow."
+            exit 1
+          fi
+          echo "Backup secret is present."
           unset BACKUP_B64
 
-      - name: Safely extract PostgreSQL directory archive
+      - name: Decode and validate compressed archive
+        env:
+          BACKUP_B64: ${{ secrets.PMW_PROD_BACKUP_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/pmw-restore/archive"
+          printf '%s' "$BACKUP_B64" | base64 --decode > "$RUNNER_TEMP/pmw-restore/backup.tar.gz"
+          unset BACKUP_B64
+          gzip -t "$RUNNER_TEMP/pmw-restore/backup.tar.gz"
+          tar -tzf "$RUNNER_TEMP/pmw-restore/backup.tar.gz" >/dev/null
+          echo "Compressed archive integrity check passed."
+
+      - name: Extract PostgreSQL directory archive safely
         run: |
           python - <<'PY'
           import tarfile
           from pathlib import Path
 
-          destination = Path("/tmp/pmw-restore")
-          destination.mkdir(mode=0o700, parents=True, exist_ok=True)
-          with tarfile.open("/tmp/pmw-backup.tar.gz", "r:gz") as archive:
+          root = Path("${{ runner.temp }}/pmw-restore/archive").resolve()
+          with tarfile.open("${{ runner.temp }}/pmw-restore/backup.tar.gz", "r:gz") as archive:
               members = archive.getmembers()
               if len(members) > 10000:
-                  raise SystemExit("Arquivo contém demasiadas entradas.")
-              archive.extractall(destination, filter="data")
-          toc_files = list(destination.rglob("toc.dat"))
-          if len(toc_files) != 1:
-              raise SystemExit("Não foi encontrado exatamente um toc.dat.")
-          print("Formato PostgreSQL directory confirmado.")
-          print(f"Entradas extraídas: {len(members)}")
-          print(f"Diretório de restauração: {toc_files[0].parent}")
+                  raise SystemExit("Archive contains too many entries.")
+              for member in members:
+                  target = (root / member.name).resolve()
+                  if root not in target.parents and target != root:
+                      raise SystemExit("Archive contains an unsafe path.")
+                  if member.issym() or member.islnk():
+                      raise SystemExit("Links are not permitted in the backup archive.")
+              archive.extractall(root)
+          toc = list(root.rglob("toc.dat"))
+          if len(toc) != 1:
+              raise SystemExit("Expected exactly one PostgreSQL toc.dat.")
+          print("PostgreSQL directory archive structure validated.")
           PY
-          echo "PGDUMP_DIR=$(find /tmp/pmw-restore -name toc.dat -printf '%h\n')" >> "$GITHUB_ENV"
-          pg_restore --list "$(find /tmp/pmw-restore -name toc.dat -printf '%h\n')" > /tmp/restore-toc.txt
-          test -s /tmp/restore-toc.txt
+
+      - name: Install PostgreSQL 18 client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-18
 
       - name: Create disposable database and restore backup
         run: |
-          createdb pmw_restore_test
-          pg_restore --exit-on-error --no-owner --no-privileges \
-            --format=directory --dbname=pmw_restore_test "$PGDUMP_DIR"
-          psql -v ON_ERROR_STOP=1 -c "SELECT current_database(), current_setting('server_version'), current_setting('server_encoding');"
+          set -euo pipefail
+          ARCHIVE_DIR="$(find "$RUNNER_TEMP/pmw-restore/archive" -type f -name toc.dat -printf '%h\n')"
+          test -n "$ARCHIVE_DIR"
+          pg_restore --list "$ARCHIVE_DIR" > "$RUNNER_TEMP/pmw-restore/archive-toc.txt"
+          test -s "$RUNNER_TEMP/pmw-restore/archive-toc.txt"
+          createdb "$PGDATABASE"
+          pg_restore --format=directory --exit-on-error --no-owner --no-acl --jobs=2 \
+            --dbname="$PGDATABASE" "$ARCHIVE_DIR"
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT current_database(), current_setting('server_version'), current_setting('server_encoding');"
 
-      - name: Capture restored schema and row-count inventory
+      - name: Capture restored baseline counts
         run: |
-          {
-            echo "## Restored backup"
-            psql -X -A -F ' | ' -c "SELECT current_database(), current_setting('server_version'), current_setting('server_encoding');"
-            echo
-            echo "## Public table row counts"
-            psql -X -A -F ' | ' -c "
-              SELECT format(
-                'SELECT %L AS table_name, count(*) AS row_count FROM %I.%I;',
-                schemaname || '.' || tablename, schemaname, tablename
-              )
-              FROM pg_tables
-              WHERE schemaname = 'public'
-              ORDER BY tablename
-            " | tail -n +2 | while IFS= read -r statement; do
-              psql -X -A -F ' | ' -c "$statement"
-            done
-          } | tee /tmp/restore-report.md
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -Atc "
+            SELECT 'workspaces=' || count(*) FROM public.workspaces
+            UNION ALL SELECT 'users=' || count(*) FROM public.users
+            UNION ALL SELECT 'social_accounts=' || count(*) FROM public.social_accounts
+            UNION ALL SELECT 'daily_metrics=' || count(*) FROM public.daily_metrics
+            UNION ALL SELECT 'whatsapp_messages=' || count(*) FROM public.whatsapp_messages
+            UNION ALL SELECT 'paypal_webhook_events=' || count(*) FROM public.paypal_webhook_events
+          " | tee "$RUNNER_TEMP/pmw-restore/restore_counts.txt"
 
-      - name: Apply organization schema migrations only to disposable clone
+      - name: Apply structural migrations 001 to 004 on disposable clone only
         run: |
           set -euo pipefail
           for migration in \
@@ -126,23 +132,29 @@ jobs:
             migrations/20261126_003_primary_organization_owner.sql \
             migrations/20261211_004_organization_lifecycle.sql; do
             test -f "$migration"
-            echo "Applying $migration"
-            psql -v ON_ERROR_STOP=1 -f "$migration"
+            echo "Applying $migration to disposable PostgreSQL only."
+            psql -X -v ON_ERROR_STOP=1 -f "$migration"
           done
 
-      - name: Run read-only organization preflight on restored clone
+      - name: Run read-only organization preflight
         run: |
-          psql -v ON_ERROR_STOP=1 -f migrations/preflight/20261126_organization_migration_preflight.sql \
-            | tee /tmp/organization-preflight.txt
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f migrations/preflight/20261126_organization_migration_preflight.sql \
+            > "$RUNNER_TEMP/pmw-restore/organization_preflight.txt"
+          echo "Read-only preflight completed."
 
-      - name: Upload sanitized validation reports
+      - name: Upload sanitized validation reports only
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pmw-isolated-restore-validation
           path: |
-            /tmp/restore-report.md
-            /tmp/organization-preflight.txt
-            /tmp/restore-toc.txt
-          if-no-files-found: warn
+            ${{ runner.temp }}/pmw-restore/restore_counts.txt
+            ${{ runner.temp }}/pmw-restore/organization_preflight.txt
+          if-no-files-found: ignore
           retention-days: 3
+
+      - name: Remove temporary backup and restored database files
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/pmw-restore"
