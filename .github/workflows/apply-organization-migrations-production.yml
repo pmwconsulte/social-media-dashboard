@@ -1,0 +1,189 @@
+name: Apply organization migrations to production
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Confirm the approved production database migration"
+        required: true
+        type: choice
+        options:
+          - APPLY_TO_PRODUCTION
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pmw-production-organization-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: ${{ inputs.confirm == 'APPLY_TO_PRODUCTION' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.PMW_PROD_DATABASE_URL }}
+      PGSSLMODE: require
+      PGCONNECT_TIMEOUT: "15"
+    steps:
+      - name: Checkout migration files
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Verify production connection secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::Repository secret PMW_PROD_DATABASE_URL is missing."
+            exit 1
+          fi
+          echo "Production connection secret is present."
+
+      - name: Fail-closed production identity and data preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" <<'SQL'
+          DO $preflight$
+          DECLARE
+              v_count INTEGER;
+          BEGIN
+              IF current_database() <> 'social_media_9pfo' THEN
+                  RAISE EXCEPTION 'Unexpected database target; production migration blocked.';
+              END IF;
+
+              IF to_regclass('public.organizations') IS NOT NULL
+                 OR to_regclass('public.organization_roles') IS NOT NULL
+                 OR to_regclass('public.organization_role_permissions') IS NOT NULL
+                 OR to_regclass('public.organization_memberships') IS NOT NULL
+                 OR to_regclass('public.workspace_memberships') IS NOT NULL
+                 OR EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                      AND table_name = 'workspaces'
+                      AND column_name = 'organization_id'
+                 ) THEN
+                  RAISE EXCEPTION 'Organization schema already exists or is partial; migration blocked.';
+              END IF;
+
+              SELECT COUNT(*) INTO v_count FROM public.workspaces;
+              IF v_count <> 3 THEN
+                  RAISE EXCEPTION 'Expected exactly 3 production workspaces; found %.', v_count;
+              END IF;
+
+              IF EXISTS (
+                  SELECT 1
+                  FROM (VALUES
+                    ('be43b2c9-4bbc-40a8-8f46-c67b53e2ace7'::UUID, 'pmw-consultoria-98fdcf3f'),
+                    ('746181b5-a798-4f0e-805e-b379d713ca9c'::UUID, 'pmw-consult-02778e56'),
+                    ('9e28c16c-63af-458b-b403-4f09d34df8d9'::UUID, 'pmw-default')
+                  ) AS expected(id, slug)
+                  LEFT JOIN public.workspaces w ON w.id = expected.id
+                  WHERE w.id IS NULL
+                     OR w.slug IS DISTINCT FROM expected.slug
+              ) THEN
+                  RAISE EXCEPTION 'Production workspace identities or slugs differ from the approved baseline.';
+              END IF;
+
+              SELECT COUNT(*) INTO v_count FROM public.users;
+              IF v_count <> 2 THEN
+                  RAISE EXCEPTION 'Expected exactly 2 production users; found %.', v_count;
+              END IF;
+
+              IF EXISTS (
+                  SELECT 1
+                  FROM (VALUES
+                    ('96a8116f-2ebc-4aa9-b253-cc5a1fb49428'::UUID, DATE '2026-10-08'),
+                    ('531620c9-05ea-4546-83bd-f174420ea871'::UUID, DATE '2026-10-13')
+                  ) AS expected(id, created_date)
+                  LEFT JOIN public.users u ON u.id = expected.id
+                  WHERE u.id IS NULL
+                     OR u.created_at::DATE IS DISTINCT FROM expected.created_date
+                     OR u.role IS DISTINCT FROM 'owner'
+                     OR u.is_active IS DISTINCT FROM TRUE
+                     OR u.workspace_id IS DISTINCT FROM 'be43b2c9-4bbc-40a8-8f46-c67b53e2ace7'::UUID
+              ) THEN
+                  RAISE EXCEPTION 'Production user identity, owner role, active state, or workspace mapping changed.';
+              END IF;
+
+              SELECT COUNT(*) INTO v_count
+              FROM public.workspaces
+              WHERE subscription_status = 'active'
+                AND subscription_plan = 'starter'
+                AND payment_provider = 'paypal'
+                AND subscription_id IS NOT NULL;
+
+              IF v_count <> 1 OR NOT EXISTS (
+                  SELECT 1 FROM public.workspaces
+                  WHERE id = 'be43b2c9-4bbc-40a8-8f46-c67b53e2ace7'::UUID
+                    AND slug = 'pmw-consultoria-98fdcf3f'
+                    AND subscription_status = 'active'
+                    AND subscription_plan = 'starter'
+                    AND payment_provider = 'paypal'
+                    AND subscription_id IS NOT NULL
+              ) THEN
+                  RAISE EXCEPTION 'Approved active Starter PayPal subscription check failed.';
+              END IF;
+          END
+          $preflight$;
+          SQL
+          echo "Production target and all approved preconditions passed."
+
+      - name: Apply migrations 001 to 004
+        shell: bash
+        run: |
+          set -euo pipefail
+          for migration in \
+            migrations/20261126_001_organization_foundation.sql \
+            migrations/20261126_002_organization_memberships.sql \
+            migrations/20261126_003_primary_organization_owner.sql \
+            migrations/20261211_004_organization_lifecycle.sql; do
+            test -s "$migration"
+            echo "Applying $migration"
+            psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" -f "$migration"
+          done
+
+      - name: Apply migration 005 organization data backfill
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s migrations/20261214_005_organization_data_backfill.sql
+          psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" \
+            -f migrations/20261214_005_organization_data_backfill.sql
+          echo "Organization data backfill transaction committed."
+
+      - name: Run six production postflight assertions
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(psql -X -v ON_ERROR_STOP=1 -At -F '|' "$DATABASE_URL" \
+            -f migrations/preflight/20261214_005_organization_data_backfill_postflight.sql)"
+          printf '%s\n' "$output" | awk -F'|' '
+            $1 ~ /^(organization_exists|three_original_workspaces_assigned|five_protected_system_roles|two_owners_one_primary|two_verified_workspace_memberships|organization_starter_billing_mirror)$/ {
+              if ($2 != "t") failed=1
+              seen++
+            }
+            END { if (failed || seen != 6) exit 1 }
+          '
+          echo "All six production postflight assertions passed."
+
+      - name: Verify production schema and preserved business data
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -At "$DATABASE_URL" <<'SQL'
+          SELECT
+            current_database(),
+            (SELECT COUNT(*) FROM public.organizations WHERE slug = 'pmw-consultoria') AS organizations,
+            (SELECT COUNT(*) FROM public.workspaces WHERE organization_id IS NOT NULL) AS assigned_workspaces,
+            (SELECT COUNT(*) FROM public.organization_roles WHERE is_system IS TRUE) AS system_roles,
+            (SELECT COUNT(*) FROM public.organization_memberships WHERE is_primary_owner IS TRUE) AS primary_owners,
+            (SELECT COUNT(*) FROM public.workspace_memberships) AS workspace_memberships,
+            (SELECT COUNT(*) FROM public.users) AS users,
+            (SELECT COUNT(*) FROM public.social_accounts) AS social_accounts,
+            (SELECT COUNT(*) FROM public.daily_metrics) AS daily_metrics,
+            (SELECT COUNT(*) FROM public.whatsapp_messages) AS whatsapp_messages;
+          SQL
