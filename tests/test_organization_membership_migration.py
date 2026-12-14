@@ -68,6 +68,25 @@ class OrganizationMembershipMigrationTests(unittest.TestCase):
         self.assertIn("i.indisready", self.sql)
         self.assertIn("incompatible or invalid index", self.sql)
 
+    def test_permission_check_requires_exact_pattern_and_validated_constraint(self):
+        self.assertIn("c.convalidated", self.sql)
+        self.assertIn("v_permission_check_validated is distinct from true", self.sql)
+        self.assertIn("^[a-z][a-z0-9_.:-]{0,119}$", self.sql)
+        self.assertIn("missing, unvalidated, or incompatible permission-key constraint", self.sql)
+
+    def test_critical_unique_and_foreign_keys_are_validated(self):
+        self.assertIn("fk_organization_membership_role_scope", self.sql)
+        self.assertIn("fk_workspace_membership_workspace_org", self.sql)
+        self.assertIn("fk_workspace_membership_org_user", self.sql)
+        self.assertIn("contype = 'u' and convalidated", self.sql)
+        self.assertIn("contype = 'f' and convalidated", self.sql)
+
+    def test_existing_guard_functions_are_checked_before_replacement(self):
+        self.assertEqual(self.sql.count("do $function_preflight$"), 2)
+        self.assertIn("refusing to replace it", self.sql)
+        self.assertIn("v_function.prosrc", self.sql)
+        self.assertIn("v_function.proconfig", self.sql)
+
     def test_platform_admin_is_not_a_tenant_workspace_role(self):
         self.assertIn(
             "check (role_key in ('owner', 'admin', 'editor', 'analyst', 'viewer'))",
