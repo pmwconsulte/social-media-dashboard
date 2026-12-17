@@ -19,3 +19,16 @@ CREATE TABLE IF NOT EXISTS public.user_totp_recovery_codes (
 CREATE INDEX IF NOT EXISTS idx_user_totp_recovery_codes_unused
     ON public.user_totp_recovery_codes (user_id)
     WHERE used_at IS NULL;
+
+-- Persistent throttling for both tenant users and environment administrators.
+-- The key is a SHA-256 digest; raw usernames/emails are never stored here.
+CREATE TABLE IF NOT EXISTS public.mfa_login_attempts (
+    subject_key CHAR(64) PRIMARY KEY,
+    failed_attempts INTEGER NOT NULL DEFAULT 0 CHECK (failed_attempts >= 0),
+    locked_until TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_mfa_login_attempts_locked_until
+    ON public.mfa_login_attempts (locked_until)
+    WHERE locked_until IS NOT NULL;
