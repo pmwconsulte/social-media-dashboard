@@ -1,0 +1,21 @@
+-- TOTP multi-factor authentication. Safe to apply more than once.
+ALTER TABLE public.users
+    ADD COLUMN IF NOT EXISTS totp_secret_encrypted TEXT,
+    ADD COLUMN IF NOT EXISTS totp_pending_secret_encrypted TEXT,
+    ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS totp_enabled_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS totp_failed_attempts INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS totp_locked_until TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS public.user_totp_recovery_codes (
+    id BIGSERIAL PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    code_hash CHAR(64) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    used_at TIMESTAMPTZ,
+    CONSTRAINT user_totp_recovery_codes_user_hash_unique UNIQUE (user_id, code_hash)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_totp_recovery_codes_unused
+    ON public.user_totp_recovery_codes (user_id)
+    WHERE used_at IS NULL;
