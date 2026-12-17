@@ -219,6 +219,7 @@ def test_recovery_code_is_consumed_only_once(monkeypatch):
             self.fake_cursor = RecoveryCursor()
 
     connection = RecoveryConnection()
+    monkeypatch.setenv("TOTP_RECOVERY_HMAC_KEY", "test-recovery-hmac-key-at-least-32-bytes")
     monkeypatch.setattr(mfa_routes, "get_connection", lambda: connection)
 
     assert mfa_routes._consume_recovery_code("user-1", "ABCD-EFGH-IJKL-MNOP") is True
