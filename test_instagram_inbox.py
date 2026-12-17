@@ -74,7 +74,7 @@ def inbox_client(monkeypatch):
             self.query = query
             self.params = params
         def fetchone(self):
-            return ("owner", "workspace-test-id", True, "workspace-test", "test-password-hash", None, None)
+            return ("owner", "workspace-test-id", True, "workspace-test", "test-password-hash", None, None, False, True)
 
     class AdminWorkspaceConnection:
         def cursor(self):
@@ -95,6 +95,7 @@ def inbox_client(monkeypatch):
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["authenticated"] = True
+        sess["mfa_verified"] = True
         sess["username"] = "test-admin"
         sess["user_id"] = "user-test-id"
         sess["workspace_id"] = "workspace-test-id"
@@ -142,7 +143,7 @@ def test_protected_route_refreshes_role_and_blocks_revoked_permission(monkeypatc
         def execute(self, query, params):
             self.params = params
         def fetchone(self):
-            return ("viewer", "workspace-id", True, "workspace-test", "test-password-hash", None, None)
+            return ("viewer", "workspace-id", True, "workspace-test", "test-password-hash", None, None, False, True)
 
     class IdentityConnection:
         def cursor(self):
@@ -160,6 +161,7 @@ def test_protected_route_refreshes_role_and_blocks_revoked_permission(monkeypatc
 
     with app.test_request_context("/protected"):
         session["authenticated"] = True
+        session["mfa_verified"] = True
         session["user_id"] = "user-id"
         session["workspace_id"] = "workspace-id"
         session["workspace_slug"] = "workspace-test"
@@ -189,6 +191,7 @@ def test_protected_route_clears_session_and_returns_503_when_database_unavailabl
 
     with client.session_transaction() as sess:
         sess["authenticated"] = True
+        sess["mfa_verified"] = True
         sess["user_id"] = "user-id"
         sess["workspace_id"] = "workspace-id"
         sess["workspace_slug"] = "workspace-test"
@@ -218,7 +221,7 @@ def test_dashboard_and_dash_callbacks_reject_deactivated_database_user(monkeypat
         def execute(self, query, params):
             self.params = params
         def fetchone(self):
-            return ("owner", "workspace-id", False, "workspace-test", "test-password-hash", None, None)
+            return ("owner", "workspace-id", False, "workspace-test", "test-password-hash", None, None, False, True)
 
     class InactiveConnection:
         def cursor(self):
@@ -243,6 +246,7 @@ def test_dashboard_and_dash_callbacks_reject_deactivated_database_user(monkeypat
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["authenticated"] = True
+        sess["mfa_verified"] = True
         sess["user_id"] = "inactive-user"
         sess["workspace_id"] = "workspace-id"
         sess["workspace_slug"] = "workspace-test"
@@ -268,7 +272,7 @@ def test_password_rotation_invalidates_existing_database_sessions(monkeypatch):
             self.query = query
             self.params = params
         def fetchone(self):
-            return ("owner", "workspace-a-id", True, "workspace-a", "new-password-hash", None, None)
+            return ("owner", "workspace-a-id", True, "workspace-a", "new-password-hash", None, None, False, True)
 
     class Connection:
         def cursor(self):
@@ -304,7 +308,7 @@ def test_database_user_reassignment_to_another_workspace_invalidates_session(mon
             self.query = query
             self.params = params
         def fetchone(self):
-            return ("owner", "workspace-b-id", True, "workspace-b", "test-password-hash", None, None)
+            return ("owner", "workspace-b-id", True, "workspace-b", "test-password-hash", None, None, False, True)
 
     class Connection:
         def cursor(self):
@@ -336,7 +340,7 @@ def test_database_user_cannot_escalate_to_platform_admin(monkeypatch):
         def __exit__(self, *args): return False
         def execute(self, query, params): pass
         def fetchone(self):
-            return ("platform_admin", "workspace-a-id", True, "workspace-a", "test-password-hash", None, None)
+            return ("platform_admin", "workspace-a-id", True, "workspace-a", "test-password-hash", None, None, False, True)
 
     class Connection:
         def cursor(self): return Cursor()
@@ -346,7 +350,7 @@ def test_database_user_cannot_escalate_to_platform_admin(monkeypatch):
     app = Flask("database-platform-admin-deny")
     app.secret_key = "platform-admin-deny-secret"
     identity = {
-        "authenticated": True, "user_id": "database-user",
+        "authenticated": True, "mfa_verified": True, "user_id": "database-user",
         "workspace_id": "workspace-a-id", "workspace_slug": "workspace-a",
         "role": "owner",
         "credential_fingerprint": credential_fingerprint(
@@ -627,7 +631,7 @@ def test_messenger_viewer_cannot_reply_to_inbound_message(monkeypatch):
         def execute(self, query, params):
             self.query = query
         def fetchone(self):
-            return ("viewer", "workspace-a-id", True, "workspace-a", "test-password-hash", None, None)
+            return ("viewer", "workspace-a-id", True, "workspace-a", "test-password-hash", None, None, False, True)
 
     class IdentityConnection:
         def cursor(self):
@@ -672,6 +676,7 @@ def test_messenger_viewer_cannot_reply_to_inbound_message(monkeypatch):
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["authenticated"] = True
+        sess["mfa_verified"] = True
         sess["user_id"] = "viewer-id"
         sess["workspace_id"] = "workspace-a-id"
         sess["workspace_slug"] = "workspace-a"
@@ -807,7 +812,7 @@ def test_viewer_cannot_send_instagram_direct_even_with_valid_csrf(inbox_client, 
         def execute(self, query, params):
             self.params = params
         def fetchone(self):
-            return ("viewer", "workspace-test-id", True, "workspace-test", "test-password-hash", None, None)
+            return ("viewer", "workspace-test-id", True, "workspace-test", "test-password-hash", None, None, False, True)
 
     class ViewerConnection:
         def cursor(self):
