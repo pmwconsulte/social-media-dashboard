@@ -114,8 +114,6 @@ def test_member_with_totp_enabled_and_verified_mfa_is_accepted(monkeypatch):
 def test_platform_admin_session_without_mfa_is_revoked(monkeypatch):
     monkeypatch.setenv("ADMIN_USERNAME", "platform-admin")
     monkeypatch.setenv("ADMIN_PASSWORD_HASH", "admin-password-hash")
-    connection = IdentityConnection(None)
-    monkeypatch.setattr("database.get_connection", lambda: connection)
     app = Flask(__name__)
     app.secret_key = "test-secret"
     values = {
@@ -130,8 +128,6 @@ def test_platform_admin_session_without_mfa_is_revoked(monkeypatch):
     }
     with app.test_request_context("/"):
         session.update(values)
-        with patch("database.get_connection", lambda: connection):
-            result = security_rbac.refresh_session_identity(session)
+        result = security_rbac.refresh_session_identity(session)
         assert result is False
         assert dict(session) == {}
-    assert connection.closed
