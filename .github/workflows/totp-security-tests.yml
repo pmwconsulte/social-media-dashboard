@@ -33,7 +33,7 @@ jobs:
           SECRET_KEY: test-only-secret-key
           TOTP_ENCRYPTION_KEY: ""
         run: |
-          pytest -q \
+          python -m pytest -q \
             tests/test_two_factor_auth.py \
             tests/test_mfa_routes.py \
             tests/test_signup_organization.py
