@@ -195,3 +195,35 @@ def test_totp_replay_guard_consumes_time_step_once(monkeypatch):
     assert mfa_routes._verify_totp_once("subject-hash", secret, code) is False
     assert connection.commits == 2
     assert connection.closed is True
+
+
+def test_recovery_code_is_consumed_only_once(monkeypatch):
+    class RecoveryCursor(FakeCursor):
+        def __init__(self):
+            super().__init__()
+            self.used = False
+
+        def execute(self, sql, params=None):
+            normalized = " ".join(sql.split())
+            self.calls.append((normalized, params))
+            if "UPDATE user_totp_recovery_codes" in normalized and not self.used:
+                self.used = True
+                self.row = ("recovery-row",)
+            else:
+                self.row = None
+
+    class RecoveryConnection(FakeConnection):
+        def __init__(self):
+            super().__init__()
+            self.fake_cursor = RecoveryCursor()
+
+    connection = RecoveryConnection()
+    monkeypatch.setattr(mfa_routes, "get_connection", lambda: connection)
+
+    assert mfa_routes._consume_recovery_code("user-1", "PMW-ABCD-EFGH-JKLM") is True
+    assert mfa_routes._consume_recovery_code("user-1", "PMW-ABCD-EFGH-JKLM") is False
+    statement, params = connection.fake_cursor.calls[0]
+    assert "used_at IS NULL" in statement
+    assert params[0] == "user-1"
+    assert connection.commits == 2
+    assert connection.closed is True
