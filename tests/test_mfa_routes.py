@@ -1,0 +1,158 @@
+import time
+from unittest.mock import patch
+
+from flask import Flask
+
+import auth
+import mfa_routes
+from security_rbac import issue_csrf_token
+
+
+class FakeCursor:
+    def __init__(self):
+        self.row = None
+        self.calls = []
+
+    def execute(self, sql, params=None):
+        self.calls.append((" ".join(sql.split()), params))
+        self.row = None
+
+    def fetchone(self):
+        return self.row
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return False
+
+
+class FakeConnection:
+    def __init__(self):
+        self.fake_cursor = FakeCursor()
+        self.commits = 0
+        self.rollbacks = 0
+        self.closed = False
+
+    def cursor(self):
+        return self.fake_cursor
+
+    def commit(self):
+        self.commits += 1
+
+    def rollback(self):
+        self.rollbacks += 1
+
+    def close(self):
+        self.closed = True
+
+
+def make_client(monkeypatch, connection):
+    monkeypatch.setenv("SECRET_KEY", "test-secret-key")
+    monkeypatch.setenv("ADMIN_TOTP_SECRET", "JBSWY3DPEHPK3PXP")
+
+    app = Flask(__name__)
+    app.config.update(TESTING=True)
+    monkeypatch.setattr(
+        "security_rbac.refresh_session_identity",
+        lambda current_session: True,
+    )
+    monkeypatch.setattr(
+        auth,
+        "refresh_session_identity",
+        lambda current_session: True,
+    )
+    with (
+        patch("auth.register_facebook_posts_route"),
+        patch("payments.register_paypal_routes"),
+    ):
+        auth.setup_auth(app)
+
+    monkeypatch.setattr(mfa_routes, "get_connection", lambda: connection)
+    return app.test_client()
+
+
+def prepare_admin_pending(client):
+    with client.session_transaction() as current_session:
+        current_session["mfa_pending"] = {
+            "username": "platform-admin",
+            "admin": True,
+            "workspace_id": "workspace-1",
+            "workspace_slug": "pmw-default",
+            "role": "platform_admin",
+            "credential_fingerprint": "test-fingerprint",
+            "issued_at": int(time.time()),
+        }
+        token = issue_csrf_token(current_session)
+    return token
+
+
+def test_platform_admin_gets_no_authenticated_session_before_totp(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    prepare_admin_pending(client)
+
+    response = client.get("/login/totp")
+
+    assert response.status_code == 200
+    with client.session_transaction() as current_session:
+        assert current_session.get("authenticated") is not True
+        assert current_session.get("mfa_pending", {}).get("admin") is True
+
+
+def test_platform_admin_valid_totp_completes_login(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    csrf_token = prepare_admin_pending(client)
+
+    with patch("mfa_routes.verify_totp", return_value=True):
+        response = client.post(
+            "/login/totp",
+            data={"csrf_token": csrf_token, "code": "123456"},
+        )
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/"
+    with client.session_transaction() as current_session:
+        assert current_session.get("authenticated") is True
+        assert current_session.get("role") == "platform_admin"
+        assert "mfa_pending" not in current_session
+    assert connection.commits == 1
+    assert connection.closed is True
+
+
+def test_platform_admin_invalid_totp_does_not_authenticate(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    csrf_token = prepare_admin_pending(client)
+
+    with patch("mfa_routes.verify_totp", return_value=False):
+        response = client.post(
+            "/login/totp",
+            data={"csrf_token": csrf_token, "code": "000000"},
+        )
+
+    assert response.status_code == 200
+    with client.session_transaction() as current_session:
+        assert current_session.get("authenticated") is not True
+        assert current_session.get("mfa_pending", {}).get("admin") is True
+    assert any("INSERT INTO mfa_login_attempts" in sql for sql, _ in connection.fake_cursor.calls)
+
+
+def test_expired_pending_mfa_session_is_cleared(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    with client.session_transaction() as current_session:
+        current_session["mfa_pending"] = {
+            "username": "platform-admin",
+            "admin": True,
+            "issued_at": int(time.time()) - 601,
+        }
+
+    response = client.get("/login/totp")
+
+    assert response.status_code == 302
+    assert response.headers["Location"].startswith("/login")
+    with client.session_transaction() as current_session:
+        assert "mfa_pending" not in current_session
+        assert current_session.get("authenticated") is not True
