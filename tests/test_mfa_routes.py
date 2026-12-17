@@ -222,8 +222,8 @@ def test_recovery_code_is_consumed_only_once(monkeypatch):
     monkeypatch.setenv("TOTP_RECOVERY_HMAC_KEY", "test-recovery-hmac-key-at-least-32-bytes")
     monkeypatch.setattr(mfa_routes, "get_connection", lambda: connection)
 
-    assert mfa_routes._consume_recovery_code("user-1", "ABCD-EFGH-IJKL-MNOP") is True
-    assert mfa_routes._consume_recovery_code("user-1", "ABCD-EFGH-IJKL-MNOP") is False
+    assert mfa_routes._consume_recovery_code("user-1", "ABCD-EFGH-JKLM-NPQR") is True
+    assert mfa_routes._consume_recovery_code("user-1", "ABCD-EFGH-JKLM-NPQR") is False
     statement, params = connection.fake_cursor.calls[0]
     assert "used_at IS NULL" in statement
     assert params[0] == "user-1"
