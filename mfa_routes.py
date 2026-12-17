@@ -1,0 +1,219 @@
+"""Flask routes for TOTP enrollment and pending-login verification."""
+import os
+import secrets
+
+import bcrypt
+from flask import redirect, render_template_string, request, session, url_for
+
+from database import get_connection
+from security_rbac import credential_fingerprint, issue_csrf_token, valid_csrf_token
+from two_factor_auth import (
+    decrypt_totp_secret,
+    encrypt_totp_secret,
+    generate_recovery_codes,
+    generate_totp_secret,
+    hash_recovery_code,
+    provisioning_uri,
+    verify_totp,
+)
+
+_MFA_PAGE = """<!doctype html><html lang="pt"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verificação de segurança | PMW</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07111f;color:#f4f8ff;font:15px Arial}
+main{width:min(92%,440px);padding:30px;border:1px solid #263b54;border-radius:16px;background:#101d30}
+label{display:block;margin:18px 0 7px;font-weight:bold}input{box-sizing:border-box;width:100%;padding:13px;border-radius:9px;border:1px solid #354960;background:#081423;color:white;font-size:18px;letter-spacing:3px}
+button{width:100%;padding:13px;margin-top:20px;border:0;border-radius:9px;background:#38bdf8;font-weight:bold}
+code{overflow-wrap:anywhere;color:#7dd3fc}.error{color:#fecaca}
+</style><main><h1>{{ title }}</h1><p>{{ description }}</p>
+{% if secret %}<p>Adicione esta conta manualmente na aplicação autenticadora:</p><p><code>{{ secret }}</code></p><p>Ou introduza o URI de configuração:</p><p><code>{{ uri }}</code></p>{% endif %}
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="code">{{ label }}</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="32" required autofocus>
+<button type="submit">Confirmar</button></form>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if recovery_codes %}<h2>Códigos de recuperação</h2><p>Guarde estes códigos num local seguro. Cada código só pode ser usado uma vez.</p><ul>{% for code in recovery_codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>{% endif %}
+</main></html>"""
+
+
+def register_two_factor_routes(server):
+    @server.route("/login/totp", methods=["GET", "POST"])
+    def login_totp():
+        pending = session.get("mfa_pending")
+        if not isinstance(pending, dict) or not pending.get("username"):
+            return redirect(url_for("login"))
+
+        error = None
+        recovery_codes = None
+        secret = None
+        uri = None
+        enrolling = bool(pending.get("enroll"))
+        if enrolling:
+            if not pending.get("pending_secret"):
+                raw_secret = generate_totp_secret()
+                pending["pending_secret"] = encrypt_totp_secret(raw_secret)
+                session["mfa_pending"] = pending
+                session.modified = True
+            secret = decrypt_totp_secret(pending["pending_secret"])
+            uri = provisioning_uri(secret, pending["username"])
+
+        if request.method == "POST":
+            supplied_csrf = request.form.get("csrf_token", "")
+            if not valid_csrf_token(session, supplied_csrf):
+                return "Pedido inválido ou expirado.", 400
+            code = request.form.get("code", "").strip()
+            valid = False
+            if pending.get("admin"):
+                admin_secret = os.getenv("ADMIN_TOTP_SECRET", "").strip()
+                valid = bool(admin_secret and verify_totp(admin_secret, code))
+            elif enrolling:
+                valid = verify_totp(secret, code)
+            else:
+                stored = pending.get("totp_secret_encrypted")
+                if stored:
+                    valid = verify_totp(decrypt_totp_secret(stored), code)
+                if not valid and pending.get("user_id"):
+                    valid = _consume_recovery_code(pending["user_id"], code)
+
+            if valid and enrolling and not pending.get("admin"):
+                recovery_codes = _enable_totp(pending["user_id"], pending["pending_secret"])
+                pending["enroll"] = False
+                pending["totp_secret_encrypted"] = pending["pending_secret"]
+                pending.pop("pending_secret", None)
+                session["mfa_pending"] = pending
+                session.modified = True
+                # Show recovery codes only after successful enrollment, then
+                # require a fresh one-time code before issuing the session.
+                return render_template_string(
+                    _MFA_PAGE, title="2FA activado", description="Guarde os códigos e confirme um código actual para concluir o login.",
+                    label="Código de 6 dígitos", csrf_token=issue_csrf_token(session),
+                    secret=None, uri=None, error=None, recovery_codes=recovery_codes,
+                )
+            if valid:
+                return _complete_login(pending)
+            error = "Código inválido ou já utilizado. Tente novamente."
+
+        return render_template_string(
+            _MFA_PAGE,
+            title="Configurar autenticação de dois factores" if enrolling else "Verificação em dois factores",
+            description="Use Google Authenticator, Microsoft Authenticator ou outra aplicação TOTP." if enrolling else "Introduza o código de seis dígitos da sua aplicação autenticadora ou um código de recuperação.",
+            label="Código de 6 dígitos ou código de recuperação",
+            csrf_token=issue_csrf_token(session), secret=secret, uri=uri,
+            error=error, recovery_codes=recovery_codes,
+        )
+
+    @server.get("/account/security")
+    def account_security():
+        if not session.get("authenticated"):
+            return redirect(url_for("login"))
+        if session.get("role") == "platform_admin":
+            return "A autenticação do administrador de plataforma é configurada por variável de ambiente.", 200
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT totp_enabled FROM users WHERE id=%s", (session.get("user_id"),))
+                row = cur.fetchone()
+        finally:
+            conn.close()
+        return render_template_string(
+            """<main style="font-family:Arial;max-width:560px;margin:40px auto"><h1>Segurança da conta</h1>
+            <p>Autenticação de dois factores: <strong>{{ 'Activada' if enabled else 'Não activada' }}</strong></p>
+            {% if not enabled %}<form method="post" action="/account/security/enable"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button>Configurar 2FA</button></form>{% endif %}
+            </main>""",
+            enabled=bool(row and row[0]), csrf_token=issue_csrf_token(session),
+        )
+
+    @server.post("/account/security/enable")
+    def enable_account_totp():
+        if not session.get("authenticated") or session.get("role") == "platform_admin":
+            return redirect(url_for("login"))
+        if not valid_csrf_token(session, request.form.get("csrf_token", "")):
+            return "Pedido inválido ou expirado.", 400
+        pending = {
+            "username": session.get("username"),
+            "user_id": session.get("user_id"),
+            "workspace_id": session.get("workspace_id"),
+            "workspace_slug": session.get("workspace_slug"),
+            "role": session.get("role"),
+            "credential_fingerprint": session.get("credential_fingerprint"),
+            "enroll": True,
+            "authenticated_after_mfa": True,
+        }
+        session.clear()
+        session["mfa_pending"] = pending
+        return redirect(url_for("login_totp"))
+
+
+def _enable_totp(user_id, encrypted_secret):
+    codes = generate_recovery_codes()
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """UPDATE users SET totp_secret_encrypted=%s,
+                   totp_pending_secret_encrypted=NULL, totp_enabled=TRUE,
+                   totp_enabled_at=NOW(), totp_failed_attempts=0,
+                   totp_locked_until=NULL WHERE id=%s""",
+                (encrypted_secret, user_id),
+            )
+            cur.execute("DELETE FROM user_totp_recovery_codes WHERE user_id=%s", (user_id,))
+            for code in codes:
+                cur.execute(
+                    "INSERT INTO user_totp_recovery_codes (user_id, code_hash) VALUES (%s,%s)",
+                    (user_id, hash_recovery_code(code)),
+                )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    return codes
+
+
+def _consume_recovery_code(user_id, code):
+    digest = hash_recovery_code(code)
+    if not digest:
+        return False
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """UPDATE user_totp_recovery_codes SET used_at=NOW()
+                   WHERE user_id=%s AND code_hash=%s AND used_at IS NULL
+                   RETURNING id""",
+                (user_id, digest),
+            )
+            consumed = cur.fetchone() is not None
+        conn.commit()
+        return consumed
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def _complete_login(pending):
+    if pending.get("authenticated_after_mfa"):
+        session.clear()
+        session.update({
+            "authenticated": True,
+            "username": pending["username"],
+            "user_id": pending["user_id"],
+            "workspace_id": pending["workspace_id"],
+            "workspace_slug": pending["workspace_slug"],
+            "role": pending["role"],
+            "credential_fingerprint": pending["credential_fingerprint"],
+        })
+        session.permanent = True
+        return redirect("/")
+    # Login flow stores the same identity fields, but never grants access
+    # until the second factor has been verified.
+    session.clear()
+    session["authenticated"] = True
+    for key in ("username", "user_id", "workspace_id", "workspace_slug", "role", "credential_fingerprint"):
+        if pending.get(key) is not None:
+            session[key] = pending[key]
+    session.permanent = True
+    return redirect("/")
