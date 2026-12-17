@@ -220,8 +220,8 @@ def test_recovery_code_is_consumed_only_once(monkeypatch):
     connection = RecoveryConnection()
     monkeypatch.setattr(mfa_routes, "get_connection", lambda: connection)
 
-    assert mfa_routes._consume_recovery_code("user-1", "ABCD-EFGH-JKLM") is True
-    assert mfa_routes._consume_recovery_code("user-1", "ABCD-EFGH-JKLM") is False
+    assert mfa_routes._consume_recovery_code("user-1", "ABCD-EFGH") is True
+    assert mfa_routes._consume_recovery_code("user-1", "ABCD-EFGH") is False
     statement, params = connection.fake_cursor.calls[0]
     assert "used_at IS NULL" in statement
     assert params[0] == "user-1"
