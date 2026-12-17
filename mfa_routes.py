@@ -332,6 +332,7 @@ def _complete_login(pending):
             "workspace_slug": pending["workspace_slug"],
             "role": pending["role"],
             "credential_fingerprint": pending["credential_fingerprint"],
+            "mfa_verified": True,
         })
         session.permanent = True
         return redirect("/")
@@ -342,5 +343,6 @@ def _complete_login(pending):
     for key in ("username", "user_id", "workspace_id", "workspace_slug", "role", "credential_fingerprint"):
         if pending.get(key) is not None:
             session[key] = pending[key]
+    session["mfa_verified"] = True
     session.permanent = True
     return redirect("/")
