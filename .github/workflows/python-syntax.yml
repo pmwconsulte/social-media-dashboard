@@ -110,5 +110,6 @@ jobs:
           tests/test_signup_organization.py
           tests/test_session_identity.py
           tests/test_two_factor_auth.py
+          tests/test_mfa_routes.py
           tests/test_social_identity_reconnect.py
           tests/test_social_oauth_reconnect.py
