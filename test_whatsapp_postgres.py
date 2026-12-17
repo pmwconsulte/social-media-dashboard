@@ -338,7 +338,7 @@ def test_postgres_messenger_inbox_cannot_open_foreign_workspace_account(messenge
         def __exit__(self, *args): return False
         def execute(self, query, params): self.query, self.params = query, params
         def fetchone(self):
-            return ("owner", workspace_a, True, "workspace-a", "test-password-hash", None, None)
+            return ("owner", workspace_a, True, "workspace-a", "test-password-hash", None, None, False, True)
 
     class IdentityConnection:
         def cursor(self): return IdentityCursor()
@@ -355,6 +355,8 @@ def test_postgres_messenger_inbox_cannot_open_foreign_workspace_account(messenge
             "authenticated": True, "user_id": "user-a",
             "workspace_id": workspace_a, "workspace_slug": "workspace-a",
             "role": "owner",
+            # This fixture models an owner who completed the mandatory second factor.
+            "mfa_verified": True,
             "credential_fingerprint": credential_fingerprint(
                 "test-password-hash", "messenger-foreign-account-secret"
             ),
