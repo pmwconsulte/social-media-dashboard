@@ -354,7 +354,9 @@ def _enable_totp(user_id, encrypted_secret):
 
 def _consume_recovery_code(user_id, code):
     digest = hash_recovery_code(code)
-    if not digest:
+    legacy_digest = legacy_hash_recovery_code(code)
+    candidate_hashes = [value for value in (digest, legacy_digest) if value]
+    if not candidate_hashes:
         return False
     conn = get_connection()
     try:
@@ -363,11 +365,7 @@ def _consume_recovery_code(user_id, code):
                 """UPDATE user_totp_recovery_codes SET used_at=NOW()
                    WHERE user_id=%s AND code_hash=ANY(%s) AND used_at IS NULL
                    RETURNING id""",
-                (
-                    user_id,
-                    [digest, legacy_hash_recovery_code(code)]
-                    if legacy_hash_recovery_code(code) else [digest],
-                ),
+                (user_id, candidate_hashes),
             )
             consumed = cur.fetchone() is not None
         conn.commit()
