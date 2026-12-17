@@ -113,7 +113,22 @@ def refresh_session_identity(session):
                     """SELECT u.role, u.workspace_id, COALESCE(u.is_active, TRUE),
                               w.slug, u.password_hash,
                               w.organization_id, o.status,
-                              COALESCE(u.totp_enabled, FALSE)
+                              COALESCE(u.totp_enabled, FALSE),
+                              (
+                                  LOWER(COALESCE(u.role, '')) IN
+                                      ('owner', 'admin', 'billing_manager')
+                                  OR EXISTS (
+                                      SELECT 1
+                                      FROM organization_memberships om
+                                      JOIN organization_roles r
+                                        ON r.id=om.role_id
+                                       AND r.organization_id=om.organization_id
+                                      WHERE om.user_id=u.id
+                                        AND om.is_active=TRUE
+                                        AND r.role_key IN
+                                            ('owner', 'admin', 'billing_manager')
+                                  )
+                              ) AS mfa_required
                        FROM users u
                        JOIN workspaces w ON w.id = u.workspace_id
                        LEFT JOIN public.organizations o
@@ -135,6 +150,7 @@ def refresh_session_identity(session):
                 db_organization_id,
                 db_organization_status,
                 totp_enabled,
+                db_mfa_required,
             ) = identity
             from flask import current_app
             expected_fingerprint = credential_fingerprint(
@@ -175,9 +191,8 @@ def refresh_session_identity(session):
 
             # Privileged organization roles and accounts with TOTP enabled
             # must prove the second factor on every new authenticated session.
-            from two_factor_auth import role_requires_mfa
             if (
-                (role_requires_mfa(effective_role) or bool(totp_enabled))
+                (bool(db_mfa_required) or bool(totp_enabled))
                 and session.get("mfa_verified") is not True
             ):
                 session.clear()
