@@ -1,9 +1,11 @@
 """TOTP primitives for account-based multi-factor authentication.
 
-Secrets are encrypted at rest with a dedicated Fernet key. Recovery codes are
-stored only as keyed-independent SHA-256 digests and are consumed once.
+TOTP secrets are encrypted at rest. New recovery codes use keyed HMAC-SHA-256
+with a dedicated secret independent from the TOTP encryption key.
 """
 import hashlib
+import hmac
+import os
 import secrets
 import string
 
@@ -12,6 +14,14 @@ from cryptography.fernet import Fernet, InvalidToken
 
 
 RECOVERY_CODE_COUNT = 10
+RECOVERY_CODE_LENGTH = 16
+
+
+def _recovery_hmac_key():
+    key = os.environ.get("TOTP_RECOVERY_HMAC_KEY", "").strip()
+    if len(key.encode("utf-8")) < 32:
+        raise RuntimeError("TOTP_RECOVERY_HMAC_KEY deve ter pelo menos 32 bytes.")
+    return key.encode("utf-8")
 
 
 def _cipher():
@@ -62,19 +72,38 @@ def verify_totp(secret, code, valid_window=1):
 def generate_recovery_codes(count=RECOVERY_CODE_COUNT):
     if not isinstance(count, int) or count < 1 or count > 20:
         raise ValueError("Quantidade de códigos de recuperação inválida.")
-    alphabet = string.ascii_uppercase + string.digits
-    codes = [
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return [
         "-".join(
             "".join(secrets.choice(alphabet) for _ in range(4))
-            for _ in range(2)
+            for _ in range(4)
         )
         for _ in range(count)
     ]
-    return codes
+
+
+def normalize_recovery_code(code):
+    normalized = (code or "").strip().upper().replace("-", "").replace(" ", "")
+    if len(normalized) != RECOVERY_CODE_LENGTH:
+        return None
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    if any(character not in alphabet for character in normalized):
+        return None
+    return normalized
 
 
 def hash_recovery_code(code):
-    normalized = (code or "").strip().upper().replace("-", "")
+    normalized = normalize_recovery_code(code)
+    if not normalized:
+        return None
+    return hmac.new(
+        _recovery_hmac_key(), normalized.encode("ascii"), hashlib.sha256
+    ).hexdigest()
+
+
+def legacy_hash_recovery_code(code):
+    """Temporary verifier for pre-HMAC 8-character recovery codes."""
+    normalized = (code or "").strip().upper().replace("-", "").replace(" ", "")
     if len(normalized) != 8 or not normalized.isalnum():
         return None
     return hashlib.sha256(normalized.encode("ascii")).hexdigest()
