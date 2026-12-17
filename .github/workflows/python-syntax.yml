@@ -86,7 +86,7 @@ jobs:
           PY
       - name: Run automated tests
         run: >-
-          pytest -q
+          python -m pytest -q
           test_instagram_inbox.py
           test_payments.py
           test_whatsapp_webhook.py
