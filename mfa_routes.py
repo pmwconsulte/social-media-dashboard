@@ -1,6 +1,8 @@
 """Flask routes for TOTP enrollment and pending-login verification."""
 import os
 import secrets
+import hashlib
+import time
 
 import bcrypt
 from flask import redirect, render_template_string, request, session, url_for
@@ -47,6 +49,24 @@ def register_two_factor_routes(server):
         recovery_codes = None
         secret = None
         uri = None
+        issued_at = pending.setdefault("issued_at", int(time.time()))
+        session["mfa_pending"] = pending
+        session.modified = True
+        if not isinstance(issued_at, int) or int(time.time()) - issued_at > 600:
+            session.clear()
+            return redirect(url_for("login"))
+        subject_key = hashlib.sha256(
+            (("admin:" if pending.get("admin") else "user:") +
+             str(pending.get("username", "")).strip().lower()).encode("utf-8")
+        ).hexdigest()
+        if _mfa_is_locked(subject_key):
+            session.clear()
+            return render_template_string(
+                _MFA_PAGE, title="Verificação temporariamente bloqueada",
+                description="Demasiadas tentativas. Aguarde 15 minutos e inicie sessão novamente.",
+                label="Código", csrf_token=issue_csrf_token(session),
+                secret=None, uri=None, error=None, recovery_codes=None,
+            ), 429
         enrolling = bool(pending.get("enroll"))
         if enrolling:
             if not pending.get("pending_secret"):
@@ -74,6 +94,14 @@ def register_two_factor_routes(server):
                     valid = verify_totp(decrypt_totp_secret(stored), code)
                 if not valid and pending.get("user_id"):
                     valid = _consume_recovery_code(pending["user_id"], code)
+
+            if valid:
+                _clear_mfa_failures(subject_key)
+            else:
+                _record_mfa_failure(subject_key)
+                if _mfa_is_locked(subject_key):
+                    session.clear()
+                    return "Demasiadas tentativas. Aguarde 15 minutos e inicie sessão novamente.", 429
 
             if valid and enrolling and not pending.get("admin"):
                 recovery_codes = _enable_totp(pending["user_id"], pending["pending_secret"])
@@ -142,6 +170,65 @@ def register_two_factor_routes(server):
         session.clear()
         session["mfa_pending"] = pending
         return redirect(url_for("login_totp"))
+
+
+def _mfa_is_locked(subject_key):
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT locked_until > NOW() FROM mfa_login_attempts WHERE subject_key=%s",
+                (subject_key,),
+            )
+            row = cur.fetchone()
+            return bool(row and row[0])
+    finally:
+        conn.close()
+
+
+def _record_mfa_failure(subject_key):
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO mfa_login_attempts
+                       (subject_key, failed_attempts, locked_until, updated_at)
+                   VALUES (%s, 1, NULL, NOW())
+                   ON CONFLICT (subject_key) DO UPDATE SET
+                       failed_attempts = CASE
+                           WHEN mfa_login_attempts.locked_until IS NOT NULL
+                                AND mfa_login_attempts.locked_until <= NOW()
+                           THEN 1 ELSE mfa_login_attempts.failed_attempts + 1 END,
+                       locked_until = CASE
+                           WHEN (CASE
+                               WHEN mfa_login_attempts.locked_until IS NOT NULL
+                                    AND mfa_login_attempts.locked_until <= NOW()
+                               THEN 1 ELSE mfa_login_attempts.failed_attempts + 1
+                           END) >= 5
+                           THEN NOW() + INTERVAL '15 minutes'
+                           ELSE NULL END,
+                       updated_at = NOW()""",
+                (subject_key,),
+            )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def _clear_mfa_failures(subject_key):
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM mfa_login_attempts WHERE subject_key=%s", (subject_key,))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def _enable_totp(user_id, encrypted_secret):
