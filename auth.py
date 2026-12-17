@@ -1944,20 +1944,26 @@ def setup_auth(server: Flask):
                                 ),
                             )
 
+                        if not os.getenv("TOTP_ENCRYPTION_KEY", "").strip():
+                            raise RuntimeError("TOTP_ENCRYPTION_KEY não está configurada.")
                         conn.commit()
 
+                        # New organizations start with an owner who must enrol
+                        # TOTP before any authenticated dashboard session exists.
                         session.clear()
-                        session["authenticated"] = True
-                        session["username"] = email
-                        session["user_id"] = str(user_id)
-                        session["workspace_id"] = str(workspace_id)
-                        session["workspace_slug"] = workspace_slug
-                        session["role"] = "owner"
-                        session["credential_fingerprint"] = credential_fingerprint(
-                            password_hash, server.secret_key
-                        )
+                        session["mfa_pending"] = {
+                            "username": email,
+                            "user_id": str(user_id),
+                            "workspace_id": str(workspace_id),
+                            "workspace_slug": workspace_slug,
+                            "role": "owner",
+                            "credential_fingerprint": credential_fingerprint(
+                                password_hash, server.secret_key
+                            ),
+                            "enroll": True,
+                        }
                         session.permanent = True
-                        return redirect("/")
+                        return redirect(url_for("login_totp"))
 
                 except Exception as erro:
                     if conn:
