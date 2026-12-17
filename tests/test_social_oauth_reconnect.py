@@ -83,6 +83,8 @@ def oauth_client(monkeypatch):
                     "owner-hash-test",
                     None,
                     None,
+                    False,
+                    True,
                 )
             if "SELECT id FROM workspaces" in self.query:
                 return ("workspace-test-id",)
@@ -118,6 +120,7 @@ def oauth_client(monkeypatch):
         sess["credential_fingerprint"] = credential_fingerprint(
             "owner-hash-test", "test-secret-key"
         )
+        sess["mfa_verified"] = True
         sess["instagram_oauth_state"] = "state-test"
         sess["instagram_oauth_workspace"] = "workspace-test"
 
