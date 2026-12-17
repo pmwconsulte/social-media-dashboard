@@ -15,7 +15,7 @@ class FakeCursor:
 
     def execute(self, sql, params=None):
         self.calls.append((" ".join(sql.split()), params))
-        self.row = None
+        self.row = params[1] if "INSERT INTO mfa_totp_replay_guard" in sql and params else None
 
     def fetchone(self):
         return self.row
@@ -156,3 +156,42 @@ def test_expired_pending_mfa_session_is_cleared(monkeypatch):
     with client.session_transaction() as current_session:
         assert "mfa_pending" not in current_session
         assert current_session.get("authenticated") is not True
+
+
+
+def test_totp_replay_guard_consumes_time_step_once(monkeypatch):
+    import pyotp
+
+    class ReplayCursor(FakeCursor):
+        def __init__(self, connection):
+            super().__init__()
+            self.connection = connection
+
+        def execute(self, sql, params=None):
+            normalized = " ".join(sql.split())
+            self.calls.append((normalized, params))
+            if "INSERT INTO mfa_totp_replay_guard" in normalized:
+                counter = params[1]
+                if self.connection.last_counter is None or counter > self.connection.last_counter:
+                    self.connection.last_counter = counter
+                    self.row = (counter,)
+                else:
+                    self.row = None
+            else:
+                self.row = None
+
+    class ReplayConnection(FakeConnection):
+        def __init__(self):
+            super().__init__()
+            self.last_counter = None
+            self.fake_cursor = ReplayCursor(self)
+
+    connection = ReplayConnection()
+    monkeypatch.setattr(mfa_routes, "get_connection", lambda: connection)
+    secret = "JBSWY3DPEHPK3PXP"
+    code = pyotp.TOTP(secret).now()
+
+    assert mfa_routes._verify_totp_once("subject-hash", secret, code) is True
+    assert mfa_routes._verify_totp_once("subject-hash", secret, code) is False
+    assert connection.commits == 2
+    assert connection.closed is True
