@@ -273,7 +273,7 @@ def test_paypal_browser_return_never_activates_subscription(monkeypatch):
         def __exit__(self, *args): return False
         def execute(self, query, params): self.query, self.params = query, params
         def fetchone(self):
-            return ("owner", "workspace-a-id", True, "workspace-a", "test-password-hash", None, None)
+            return ("owner", "workspace-a-id", True, "workspace-a", "test-password-hash", None, None, False, True)
 
     class IdentityConnection:
         def cursor(self): return IdentityCursor()
@@ -303,6 +303,7 @@ def test_paypal_browser_return_never_activates_subscription(monkeypatch):
             "authenticated": True, "user_id": "user-a",
             "workspace_id": "workspace-a-id", "workspace_slug": "workspace-a",
             "role": "owner",
+            "mfa_verified": True,
             "credential_fingerprint": credential_fingerprint(
                 "test-password-hash", "paypal-return-secret"
             ),
@@ -523,7 +524,7 @@ def test_viewer_cannot_use_paypal_return_to_change_billing(monkeypatch):
         def execute(self, query, params):
             self.query = query
         def fetchone(self):
-            return ("viewer", "workspace-a-id", True, "workspace-a", "test-password-hash", None, None)
+            return ("viewer", "workspace-a-id", True, "workspace-a", "test-password-hash", None, None, False, False)
 
     class IdentityConnection:
         def cursor(self):
