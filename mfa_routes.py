@@ -17,6 +17,7 @@ from two_factor_auth import (
     generate_recovery_codes,
     generate_totp_secret,
     hash_recovery_code,
+    legacy_hash_recovery_code,
     provisioning_uri,
     verify_totp,
 )
@@ -148,7 +149,13 @@ def register_two_factor_routes(server):
         return render_template_string(
             """<main style="font-family:Arial;max-width:560px;margin:40px auto"><h1>Segurança da conta</h1>
             <p>Autenticação de dois factores: <strong>{{ 'Activada' if enabled else 'Não activada' }}</strong></p>
-            {% if not enabled %}<form method="post" action="/account/security/enable"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button>Configurar 2FA</button></form>{% endif %}
+            <form method="post" action="/account/security/enable">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label for="current_password">Palavra-passe actual</label>
+            <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
+            {% if enabled %}<label for="current_code">Código TOTP ou de recuperação actual</label>
+            <input id="current_code" name="current_code" autocomplete="one-time-code" required>{% endif %}
+            <button>{{ 'Reconfigurar 2FA' if enabled else 'Configurar 2FA' }}</button></form>
             </main>""",
             enabled=bool(row and row[0]), csrf_token=issue_csrf_token(session),
         )
@@ -159,9 +166,55 @@ def register_two_factor_routes(server):
             return redirect(url_for("login"))
         if not valid_csrf_token(session, request.form.get("csrf_token", "")):
             return "Pedido inválido ou expirado.", 400
+        if len(os.getenv("TOTP_RECOVERY_HMAC_KEY", "").encode("utf-8")) < 32:
+            return "A configuração segura do 2FA está indisponível. Contacte a equipa técnica.", 503
+
+        user_id = session.get("user_id")
+        current_password = request.form.get("current_password", "")
+        current_code = request.form.get("current_code", "").strip()
+        if not user_id or not current_password:
+            return "Confirme a palavra-passe actual para continuar.", 400
+
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT password_hash, totp_enabled, totp_secret_encrypted FROM users WHERE id=%s",
+                    (user_id,),
+                )
+                account = cur.fetchone()
+        finally:
+            conn.close()
+
+        if not account or not account[0]:
+            return "Não foi possível validar a identidade da conta.", 403
+        try:
+            password_ok = bcrypt.checkpw(current_password.encode("utf-8"), account[0].encode("utf-8"))
+        except (ValueError, TypeError, UnicodeError):
+            password_ok = False
+        if not password_ok:
+            return "Palavra-passe actual inválida.", 403
+
+        if bool(account[1]):
+            encrypted_secret = account[2]
+            if not encrypted_secret or not current_code:
+                return "Confirme o segundo factor actual para reconfigurar o 2FA.", 403
+            subject_key = hashlib.sha256(("user:" + str(user_id)).encode("utf-8")).hexdigest()
+            factor_ok = False
+            try:
+                factor_ok = _verify_totp_once(
+                    subject_key, decrypt_totp_secret(encrypted_secret), current_code
+                )
+            except (ValueError, RuntimeError):
+                factor_ok = False
+            if not factor_ok:
+                factor_ok = _consume_recovery_code(user_id, current_code)
+            if not factor_ok:
+                return "Código TOTP ou de recuperação inválido ou já utilizado.", 403
+
         pending = {
             "username": session.get("username"),
-            "user_id": session.get("user_id"),
+            "user_id": user_id,
             "workspace_id": session.get("workspace_id"),
             "workspace_slug": session.get("workspace_slug"),
             "role": session.get("role"),
@@ -171,6 +224,7 @@ def register_two_factor_routes(server):
         }
         session.clear()
         session["mfa_pending"] = pending
+        session.permanent = True
         return redirect(url_for("login_totp"))
 
 
@@ -307,9 +361,13 @@ def _consume_recovery_code(user_id, code):
         with conn.cursor() as cur:
             cur.execute(
                 """UPDATE user_totp_recovery_codes SET used_at=NOW()
-                   WHERE user_id=%s AND code_hash=%s AND used_at IS NULL
+                   WHERE user_id=%s AND code_hash=ANY(%s) AND used_at IS NULL
                    RETURNING id""",
-                (user_id, digest),
+                (
+                    user_id,
+                    [digest, legacy_hash_recovery_code(code)]
+                    if legacy_hash_recovery_code(code) else [digest],
+                ),
             )
             consumed = cur.fetchone() is not None
         conn.commit()
