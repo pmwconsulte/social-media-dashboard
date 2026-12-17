@@ -1773,24 +1773,32 @@ def setup_auth(server: Flask):
                             with conn.cursor() as cur:
                                 cur.execute(
                                     """SELECT u.totp_enabled, u.totp_secret_encrypted,
-                                              r.role_key
+                                              (
+                                                  LOWER(COALESCE(u.role, '')) IN
+                                                      ('owner', 'admin', 'billing_manager')
+                                                  OR EXISTS (
+                                                      SELECT 1
+                                                      FROM organization_memberships om
+                                                      JOIN organization_roles r
+                                                        ON r.id=om.role_id
+                                                       AND r.organization_id=om.organization_id
+                                                      WHERE om.user_id=u.id
+                                                        AND om.is_active=TRUE
+                                                        AND r.role_key IN
+                                                            ('owner', 'admin', 'billing_manager')
+                                                  )
+                                              ) AS mfa_required
                                        FROM users u
-                                       LEFT JOIN organization_memberships om
-                                         ON om.user_id=u.id AND om.is_active=TRUE
-                                       LEFT JOIN organization_roles r
-                                         ON r.id=om.role_id
-                                        AND r.organization_id=om.organization_id
                                        WHERE u.id=%s
-                                       ORDER BY om.is_primary_owner DESC NULLS LAST
                                        LIMIT 1""",
                                     (user_id,),
                                 )
                                 mfa_row = cur.fetchone()
                         finally:
                             conn.close()
-                        org_role = mfa_row[2] if mfa_row else None
+                        role_policy_requires_mfa = bool(mfa_row and mfa_row[2])
                         enabled = bool(mfa_row and mfa_row[0] and mfa_row[1])
-                        mfa_required = enabled or role_requires_mfa(org_role)
+                        mfa_required = enabled or role_policy_requires_mfa
                         if enabled:
                             pending["totp_secret_encrypted"] = mfa_row[1]
                         if mfa_required and not enabled:
