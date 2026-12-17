@@ -64,7 +64,7 @@ def client(monkeypatch):
             self.query = query
             self.params = params
         def fetchone(self):
-            return ("owner", "workspace-test-id", True, "workspace-test", "test-password-hash", None, None)
+            return ("owner", "workspace-test-id", True, "workspace-test", "test-password-hash", None, None, False, True)
 
     class AdminWorkspaceConnection:
         def cursor(self):
@@ -94,6 +94,8 @@ def login(client):
         sess["workspace_id"] = "workspace-test-id"
         sess["workspace_slug"] = "workspace-test"
         sess["role"] = "owner"
+        # This fixture models an owner who completed the mandatory second factor.
+        sess["mfa_verified"] = True
         sess["credential_fingerprint"] = credential_fingerprint("test-password-hash", "test-only-secret")
 
 
