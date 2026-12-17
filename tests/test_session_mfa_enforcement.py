@@ -1,7 +1,4 @@
 """Regression tests for MFA enforcement on previously signed Flask sessions."""
-from contextlib import contextmanager
-from unittest.mock import patch
-
 from flask import Flask, session
 
 import security_rbac
