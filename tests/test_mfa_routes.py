@@ -188,7 +188,7 @@ def test_totp_replay_guard_consumes_time_step_once(monkeypatch):
 
     connection = ReplayConnection()
     monkeypatch.setattr(mfa_routes, "get_connection", lambda: connection)
-    secret = "JBSWY3DPEHPK3PXP"
+    secret = pyotp.random_base32()
     code = pyotp.TOTP(secret).now()
 
     assert mfa_routes._verify_totp_once("subject-hash", secret, code) is True
