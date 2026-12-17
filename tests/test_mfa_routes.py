@@ -227,3 +227,75 @@ def test_recovery_code_is_consumed_only_once(monkeypatch):
     assert params[0] == "user-1"
     assert connection.commits == 2
     assert connection.closed is True
+
+
+def test_mfa_reconfiguration_requires_current_password(monkeypatch):
+    import bcrypt
+
+    class AccountCursor(FakeCursor):
+        def execute(self, sql, params=None):
+            self.calls.append((" ".join(sql.split()), params))
+            self.row = (bcrypt.hashpw(b"correct-password", bcrypt.gensalt()).decode(), False, None)
+
+    class AccountConnection(FakeConnection):
+        def __init__(self):
+            super().__init__()
+            self.fake_cursor = AccountCursor()
+
+    connection = AccountConnection()
+    client = make_client(monkeypatch, connection)
+    monkeypatch.setenv("TOTP_ENCRYPTION_KEY", "test-placeholder")
+    monkeypatch.setenv("TOTP_RECOVERY_HMAC_KEY", "test-recovery-hmac-key-at-least-32-bytes")
+    with client.session_transaction() as current_session:
+        current_session.update({
+            "authenticated": True, "username": "owner", "user_id": "user-1",
+            "workspace_id": "workspace-1", "workspace_slug": "pmw-default",
+            "role": "owner", "credential_fingerprint": "fingerprint",
+        })
+        csrf = issue_csrf_token(current_session)
+
+    response = client.post("/account/security/enable", data={
+        "csrf_token": csrf, "current_password": "wrong-password",
+    })
+    assert response.status_code == 403
+    with client.session_transaction() as current_session:
+        assert current_session.get("authenticated") is True
+        assert "mfa_pending" not in current_session
+
+
+def test_mfa_reconfiguration_requires_existing_second_factor(monkeypatch):
+    import bcrypt
+
+    class AccountCursor(FakeCursor):
+        def execute(self, sql, params=None):
+            self.calls.append((" ".join(sql.split()), params))
+            self.row = (bcrypt.hashpw(b"correct-password", bcrypt.gensalt()).decode(), True, "encrypted-totp")
+
+    class AccountConnection(FakeConnection):
+        def __init__(self):
+            super().__init__()
+            self.fake_cursor = AccountCursor()
+
+    connection = AccountConnection()
+    client = make_client(monkeypatch, connection)
+    monkeypatch.setenv("TOTP_ENCRYPTION_KEY", "test-placeholder")
+    monkeypatch.setenv("TOTP_RECOVERY_HMAC_KEY", "test-recovery-hmac-key-at-least-32-bytes")
+    with client.session_transaction() as current_session:
+        current_session.update({
+            "authenticated": True, "username": "owner", "user_id": "user-1",
+            "workspace_id": "workspace-1", "workspace_slug": "pmw-default",
+            "role": "owner", "credential_fingerprint": "fingerprint",
+        })
+        csrf = issue_csrf_token(current_session)
+
+    with patch("mfa_routes.decrypt_totp_secret", return_value="JBSWY3DPEHPK3PXP"), patch(
+        "mfa_routes._verify_totp_once", return_value=False
+    ), patch("mfa_routes._consume_recovery_code", return_value=False):
+        response = client.post("/account/security/enable", data={
+            "csrf_token": csrf, "current_password": "correct-password",
+            "current_code": "000000",
+        })
+    assert response.status_code == 403
+    with client.session_transaction() as current_session:
+        assert current_session.get("authenticated") is True
+        assert "mfa_pending" not in current_session
