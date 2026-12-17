@@ -34,10 +34,12 @@ class IdentityConnection:
         self.closed = True
 
 
-def make_identity(role="owner", totp_enabled=False):
+def make_identity(role="owner", totp_enabled=False, mfa_required=None):
+    if mfa_required is None:
+        mfa_required = role in {"owner", "admin", "billing_manager"}
     return (
         role, "workspace-id", True, "workspace-slug", "password-hash",
-        None, None, totp_enabled,
+        None, None, totp_enabled, mfa_required,
     )
 
 
