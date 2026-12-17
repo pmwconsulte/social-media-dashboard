@@ -31,8 +31,14 @@ class FakeCursor:
 
     def fetchone(self):
         # Existing five-field fixtures represent an active organization.
-        if isinstance(self.row, tuple) and len(self.row) == 5:
-            return (*self.row, "organization-id", "active")
+        if isinstance(self.row, tuple):
+            row = self.row
+            if len(row) == 5:
+                row = (*row, "organization-id", "active")
+            if len(row) == 7:
+                role = str(row[0]).strip().lower()
+                row = (*row, False, role in {"owner", "admin", "billing_manager"})
+            return row
         return self.row
 
 
@@ -105,6 +111,7 @@ class RefreshSessionIdentityTests(unittest.TestCase):
 
     def test_valid_tenant_session_refreshes_role_from_database(self):
         session = make_tenant_session()
+        session["mfa_verified"] = True
         conn = FakeConnection((
             "admin",
             "workspace-id",
@@ -281,6 +288,7 @@ class RefreshSessionIdentityTests(unittest.TestCase):
             "credential_fingerprint": credential_fingerprint(
                 admin_hash, self.app.secret_key
             ),
+            "mfa_verified": True,
         }
         conn = FakeConnection(("workspace-id",))
 
@@ -323,6 +331,7 @@ class RefreshSessionIdentityTests(unittest.TestCase):
             "credential_fingerprint": credential_fingerprint(
                 admin_hash, self.app.secret_key
             ),
+            "mfa_verified": True,
         }
         conn = FakeConnection(None)
 
