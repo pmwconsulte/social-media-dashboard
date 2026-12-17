@@ -105,7 +105,7 @@ def test_platform_admin_valid_totp_completes_login(monkeypatch):
     client = make_client(monkeypatch, connection)
     csrf_token = prepare_admin_pending(client)
 
-    with patch("mfa_routes.verify_totp", return_value=True):
+    with patch("mfa_routes._verify_totp_once", return_value=True):
         response = client.post(
             "/login/totp",
             data={"csrf_token": csrf_token, "code": "123456"},
@@ -126,7 +126,7 @@ def test_platform_admin_invalid_totp_does_not_authenticate(monkeypatch):
     client = make_client(monkeypatch, connection)
     csrf_token = prepare_admin_pending(client)
 
-    with patch("mfa_routes.verify_totp", return_value=False):
+    with patch("mfa_routes._verify_totp_once", return_value=False):
         response = client.post(
             "/login/totp",
             data={"csrf_token": csrf_token, "code": "000000"},
