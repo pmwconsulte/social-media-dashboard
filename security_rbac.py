@@ -112,7 +112,8 @@ def refresh_session_identity(session):
                 cur.execute(
                     """SELECT u.role, u.workspace_id, COALESCE(u.is_active, TRUE),
                               w.slug, u.password_hash,
-                              w.organization_id, o.status
+                              w.organization_id, o.status,
+                              COALESCE(u.totp_enabled, FALSE)
                        FROM users u
                        JOIN workspaces w ON w.id = u.workspace_id
                        LEFT JOIN public.organizations o
@@ -133,6 +134,7 @@ def refresh_session_identity(session):
                 db_password_hash,
                 db_organization_id,
                 db_organization_status,
+                totp_enabled,
             ) = identity
             from flask import current_app
             expected_fingerprint = credential_fingerprint(
@@ -171,6 +173,16 @@ def refresh_session_identity(session):
                     session.clear()
                     return False
 
+            # Privileged organization roles and accounts with TOTP enabled
+            # must prove the second factor on every new authenticated session.
+            from two_factor_auth import role_requires_mfa
+            if (
+                (role_requires_mfa(effective_role) or bool(totp_enabled))
+                and session.get("mfa_verified") is not True
+            ):
+                session.clear()
+                return False
+
             session["role"] = effective_role
             session["organization_id"] = db_organization_id
             return True
@@ -187,7 +199,8 @@ def refresh_session_identity(session):
         expected_fingerprint = credential_fingerprint(admin_hash, current_app.secret_key)
         supplied_fingerprint = session.get("credential_fingerprint", "")
         if (
-            not admin_username
+            session.get("mfa_verified") is not True
+            or not admin_username
             or session.get("username") != admin_username
             or not expected_fingerprint
             or not isinstance(supplied_fingerprint, str)
