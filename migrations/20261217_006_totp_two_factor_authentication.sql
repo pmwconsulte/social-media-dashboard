@@ -32,3 +32,10 @@ CREATE TABLE IF NOT EXISTS public.mfa_login_attempts (
 CREATE INDEX IF NOT EXISTS idx_mfa_login_attempts_locked_until
     ON public.mfa_login_attempts (locked_until)
     WHERE locked_until IS NOT NULL;
+
+-- Atomic TOTP replay protection shared by tenant and platform-admin identities.
+CREATE TABLE IF NOT EXISTS public.mfa_totp_replay_guard (
+    subject_key CHAR(64) PRIMARY KEY,
+    last_counter BIGINT NOT NULL CHECK (last_counter >= 0),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
