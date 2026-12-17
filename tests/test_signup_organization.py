@@ -1,6 +1,8 @@
 ﻿import re
 from unittest.mock import patch
 
+from cryptography.fernet import Fernet
+
 from flask import Flask
 
 import auth
@@ -76,6 +78,7 @@ class FakeConnection:
 
 def make_client(monkeypatch, connection):
     monkeypatch.setenv("SECRET_KEY", "test-secret-key")
+    monkeypatch.setenv("TOTP_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
 
     app = Flask(__name__)
     app.config.update(TESTING=True)
@@ -252,7 +255,7 @@ def test_signup_rolls_back_at_every_creation_stage(monkeypatch):
             assert not current_session.get("authenticated"), stage
 
 
-def test_signup_session_contains_created_identity_after_success(monkeypatch):
+def test_signup_requires_totp_enrollment_before_authenticated_session(monkeypatch):
     connection = FakeConnection()
     client = make_client(monkeypatch, connection)
 
@@ -262,13 +265,16 @@ def test_signup_session_contains_created_identity_after_success(monkeypatch):
     assert connection.commits == 1
 
     with client.session_transaction() as current_session:
-        assert current_session.get("authenticated") is True
-        assert current_session.get("user_id") == "user-1"
-        assert current_session.get("workspace_id") == "workspace-1"
-        assert current_session.get("workspace_slug") == (
+        assert current_session.get("authenticated") is not True
+        pending = current_session.get("mfa_pending")
+        assert pending is not None
+        assert pending.get("user_id") == "user-1"
+        assert pending.get("workspace_id") == "workspace-1"
+        assert pending.get("workspace_slug") == (
             "pmw-consultoria-workspace"
         )
-        assert current_session.get("role") == "owner"
+        assert pending.get("role") == "owner"
+        assert pending.get("enroll") is True
 
 def test_signup_rejects_invalid_input_without_database_writes(monkeypatch):
     connection = FakeConnection()
