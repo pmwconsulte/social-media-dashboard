@@ -33,6 +33,8 @@ from social_identity import (
 )
 from social_account_policy import has_social_account_slot
 from organization_management import register_organization_management_routes
+from mfa_routes import register_two_factor_routes
+from two_factor_auth import role_requires_mfa, encrypt_totp_secret
 
 
 def _linked_instagram_for_facebook(cur, facebook_account_id):
@@ -1349,6 +1351,7 @@ def setup_auth(server: Flask):
     """Configure secure session authentication for the Dash server."""
     register_facebook_posts_route(server, get_connection, _token_cipher)
     register_organization_management_routes(server, get_connection)
+    register_two_factor_routes(server)
     secret_key = os.getenv("SECRET_KEY")
     if not secret_key:
         raise RuntimeError("SECRET_KEY não está configurada no ambiente.")
@@ -1741,19 +1744,85 @@ def setup_auth(server: Flask):
                     valid = False
 
             if valid and user_workspace_slug and workspace_id:
-                session.clear()
-                session["authenticated"] = True
-                session["username"] = username
-                session["user_id"] = user_id
-                session["workspace_id"] = workspace_id
-                session["workspace_slug"] = user_workspace_slug
-                session["role"] = normalize_role(user_role)
-                if credential_hash:
-                    session["credential_fingerprint"] = credential_fingerprint(
-                        credential_hash, server.secret_key
-                    )
-                session.permanent = True
-                return redirect("/")
+                fingerprint = (
+                    credential_fingerprint(credential_hash, server.secret_key)
+                    if credential_hash else None
+                )
+                pending = {
+                    "username": username,
+                    "user_id": user_id,
+                    "workspace_id": workspace_id,
+                    "workspace_slug": user_workspace_slug,
+                    "role": normalize_role(user_role),
+                    "credential_fingerprint": fingerprint,
+                }
+                mfa_required = False
+                if user_role == "platform_admin":
+                    # Platform administrators must have an explicit TOTP secret.
+                    admin_totp_secret = os.getenv("ADMIN_TOTP_SECRET", "").strip()
+                    if not admin_totp_secret:
+                        error = "A autenticação de dois factores do administrador não está configurada. Contacte a equipa técnica."
+                        valid = False
+                    else:
+                        pending["admin"] = True
+                        mfa_required = True
+                elif user_id:
+                    try:
+                        conn = get_connection()
+                        try:
+                            with conn.cursor() as cur:
+                                cur.execute(
+                                    """SELECT u.totp_enabled, u.totp_secret_encrypted,
+                                              r.role_key
+                                       FROM users u
+                                       LEFT JOIN organization_memberships om
+                                         ON om.user_id=u.id AND om.is_active=TRUE
+                                       LEFT JOIN organization_roles r
+                                         ON r.id=om.role_id
+                                        AND r.organization_id=om.organization_id
+                                       WHERE u.id=%s
+                                       ORDER BY om.is_primary_owner DESC NULLS LAST
+                                       LIMIT 1""",
+                                    (user_id,),
+                                )
+                                mfa_row = cur.fetchone()
+                        finally:
+                            conn.close()
+                        org_role = mfa_row[2] if mfa_row else None
+                        enabled = bool(mfa_row and mfa_row[0] and mfa_row[1])
+                        mfa_required = enabled or role_requires_mfa(org_role)
+                        if enabled:
+                            pending["totp_secret_encrypted"] = mfa_row[1]
+                        if mfa_required and not enabled:
+                            pending["enroll"] = True
+                            # The account is authenticated only after enrollment
+                            # and confirmation of its first TOTP code.
+                    except Exception as erro:
+                        print(f"[LOGIN MFA POLICY ERROR] {type(erro).__name__}")
+                        error = "Não foi possível validar a política de segurança. Tente novamente."
+                        valid = False
+
+                if valid and mfa_required:
+                    if pending.get("enroll") and not os.getenv("TOTP_ENCRYPTION_KEY", "").strip():
+                        error = "A configuração segura de 2FA está indisponível. Contacte a equipa técnica."
+                    else:
+                        session.clear()
+                        session["mfa_pending"] = pending
+                        session.permanent = True
+                        return redirect(url_for("login_totp"))
+
+                if valid and not mfa_required:
+                    session.clear()
+                    session["authenticated"] = True
+                    session["username"] = username
+                    session["user_id"] = user_id
+                    session["workspace_id"] = workspace_id
+                    session["workspace_slug"] = user_workspace_slug
+                    session["role"] = normalize_role(user_role)
+                    if fingerprint:
+                        session["credential_fingerprint"] = fingerprint
+                    session.permanent = True
+                    return redirect("/")
 
             error = "Email/username ou password inválido."
 
