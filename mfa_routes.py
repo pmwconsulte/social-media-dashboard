@@ -4,6 +4,8 @@ import secrets
 import hashlib
 import time
 
+import pyotp
+
 import bcrypt
 from flask import redirect, render_template_string, request, session, url_for
 
@@ -85,13 +87,13 @@ def register_two_factor_routes(server):
             valid = False
             if pending.get("admin"):
                 admin_secret = os.getenv("ADMIN_TOTP_SECRET", "").strip()
-                valid = bool(admin_secret and verify_totp(admin_secret, code))
+                valid = bool(admin_secret and _verify_totp_once(subject_key, admin_secret, code))
             elif enrolling:
-                valid = verify_totp(secret, code)
+                valid = _verify_totp_once(subject_key, secret, code)
             else:
                 stored = pending.get("totp_secret_encrypted")
                 if stored:
-                    valid = verify_totp(decrypt_totp_secret(stored), code)
+                    valid = _verify_totp_once(subject_key, decrypt_totp_secret(stored), code)
                 if not valid and pending.get("user_id"):
                     valid = _consume_recovery_code(pending["user_id"], code)
 
@@ -170,6 +172,44 @@ def register_two_factor_routes(server):
         session.clear()
         session["mfa_pending"] = pending
         return redirect(url_for("login_totp"))
+
+
+def _verify_totp_once(subject_key, secret, code):
+    """Verify a TOTP and atomically reject a time-step already used by this account."""
+    normalized = (code or "").strip().replace(" ", "")
+    if len(normalized) != 6 or not normalized.isdigit():
+        return False
+    totp = pyotp.TOTP(secret)
+    current_counter = totp.timecode(time.time())
+    matching_counter = None
+    for counter in range(max(0, current_counter - 1), current_counter + 2):
+        if secrets.compare_digest(totp.generate_otp(counter), normalized):
+            matching_counter = counter
+            break
+    if matching_counter is None:
+        return False
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO mfa_totp_replay_guard (subject_key, last_counter, updated_at)
+                   VALUES (%s, %s, NOW())
+                   ON CONFLICT (subject_key) DO UPDATE SET
+                       last_counter = EXCLUDED.last_counter,
+                       updated_at = NOW()
+                   WHERE mfa_totp_replay_guard.last_counter < EXCLUDED.last_counter
+                   RETURNING last_counter""",
+                (subject_key, matching_counter),
+            )
+            accepted = cur.fetchone() is not None
+        conn.commit()
+        return accepted
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def _mfa_is_locked(subject_key):
