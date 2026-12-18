@@ -14,6 +14,7 @@ from two_factor_auth import (
     role_requires_mfa,
     verify_totp,
     totp_replay_subject_key,
+    require_valid_enabled_totp_secret,
 )
 
 
@@ -80,6 +81,22 @@ class TotpPrimitiveTests(unittest.TestCase):
     def test_totp_replay_subject_key_rejects_missing_identity(self):
         with self.assertRaises(ValueError):
             totp_replay_subject_key()
+
+    def test_disabled_totp_does_not_require_secret(self):
+        self.assertFalse(require_valid_enabled_totp_secret(False, None))
+
+    def test_enabled_totp_requires_encrypted_secret(self):
+        with self.assertRaises(ValueError):
+            require_valid_enabled_totp_secret(True, None)
+
+    def test_enabled_totp_rejects_undecryptable_secret(self):
+        with self.assertRaises(ValueError):
+            require_valid_enabled_totp_secret(True, "not-a-valid-fernet-token")
+
+    def test_enabled_totp_accepts_valid_encrypted_secret(self):
+        secret = generate_totp_secret()
+        encrypted = encrypt_totp_secret(secret)
+        self.assertTrue(require_valid_enabled_totp_secret(True, encrypted))
 
     def test_role_policy(self):
         for role in ("owner", "admin", "billing_manager"):
