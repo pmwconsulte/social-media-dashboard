@@ -10,7 +10,10 @@ import bcrypt
 from flask import redirect, render_template_string, request, session, url_for
 
 from database import get_connection
-from security_rbac import credential_fingerprint, issue_csrf_token, valid_csrf_token
+from security_rbac import (
+    credential_fingerprint, issue_csrf_token, valid_csrf_token,
+    refresh_session_identity,
+)
 from two_factor_auth import (
     decrypt_totp_secret,
     encrypt_totp_secret,
@@ -164,6 +167,14 @@ def register_two_factor_routes(server):
     def enable_account_totp():
         if not session.get("authenticated") or session.get("role") == "platform_admin":
             return redirect(url_for("login"))
+        # Rebuild identity, workspace, organization membership and role from
+        # the database before allowing any security-factor change.
+        try:
+            if not refresh_session_identity(session):
+                return redirect(url_for("login"))
+        except Exception:
+            session.clear()
+            return "Não foi possível validar a sessão. Inicie sessão novamente.", 503
         if not valid_csrf_token(session, request.form.get("csrf_token", "")):
             return "Pedido inválido ou expirado.", 400
         if len(os.getenv("TOTP_RECOVERY_HMAC_KEY", "").encode("utf-8")) < 32:
@@ -174,6 +185,12 @@ def register_two_factor_routes(server):
         current_code = request.form.get("current_code", "").strip()
         if not user_id or not current_password:
             return "Confirme a palavra-passe actual para continuar.", 400
+
+        attempt_key = hashlib.sha256(
+            ("totp-reconfigure:user:" + str(user_id)).encode("utf-8")
+        ).hexdigest()
+        if _mfa_is_locked(attempt_key):
+            return "Demasiadas tentativas. Aguarde 15 minutos antes de tentar novamente.", 429
 
         conn = get_connection()
         try:
@@ -187,12 +204,14 @@ def register_two_factor_routes(server):
             conn.close()
 
         if not account or not account[0]:
+            _record_mfa_failure(attempt_key)
             return "Não foi possível validar a identidade da conta.", 403
         try:
             password_ok = bcrypt.checkpw(current_password.encode("utf-8"), account[0].encode("utf-8"))
         except (ValueError, TypeError, UnicodeError):
             password_ok = False
         if not password_ok:
+            _record_mfa_failure(attempt_key)
             return "Palavra-passe actual inválida.", 403
 
         if bool(account[1]):
@@ -210,8 +229,12 @@ def register_two_factor_routes(server):
             if not factor_ok:
                 factor_ok = _consume_recovery_code(user_id, current_code)
             if not factor_ok:
+                _record_mfa_failure(attempt_key)
+                if _mfa_is_locked(attempt_key):
+                    return "Demasiadas tentativas. Aguarde 15 minutos antes de tentar novamente.", 429
                 return "Código TOTP ou de recuperação inválido ou já utilizado.", 403
 
+        _clear_mfa_failures(attempt_key)
         pending = {
             "username": session.get("username"),
             "user_id": user_id,
