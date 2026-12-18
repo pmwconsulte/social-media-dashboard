@@ -242,6 +242,9 @@ def test_mfa_reconfiguration_requires_current_password(monkeypatch):
     class AccountCursor(FakeCursor):
         def execute(self, sql, params=None):
             self.calls.append((" ".join(sql.split()), params))
+            if "SELECT locked_until > NOW()" in sql:
+                self.row = None
+                return
             self.row = (bcrypt.hashpw(b"correct-password", bcrypt.gensalt()).decode(), False, None)
 
     class AccountConnection(FakeConnection):
@@ -276,6 +279,9 @@ def test_mfa_reconfiguration_requires_existing_second_factor(monkeypatch):
     class AccountCursor(FakeCursor):
         def execute(self, sql, params=None):
             self.calls.append((" ".join(sql.split()), params))
+            if "SELECT locked_until > NOW()" in sql:
+                self.row = None
+                return
             self.row = (bcrypt.hashpw(b"correct-password", bcrypt.gensalt()).decode(), True, "encrypted-totp")
 
     class AccountConnection(FakeConnection):
@@ -354,6 +360,9 @@ def test_mfa_reconfiguration_records_invalid_password_attempt(monkeypatch):
     class AccountCursor(FakeCursor):
         def execute(self, sql, params=None):
             self.calls.append((" ".join(sql.split()), params))
+            if "SELECT locked_until > NOW()" in sql:
+                self.row = None
+                return
             if "SELECT password_hash" in sql:
                 self.row = (bcrypt.hashpw(b"correct-password", bcrypt.gensalt()).decode(), False, None)
             else:
