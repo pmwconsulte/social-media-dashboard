@@ -34,7 +34,7 @@ from social_identity import (
 from social_account_policy import has_social_account_slot
 from organization_management import register_organization_management_routes
 from mfa_routes import register_two_factor_routes
-from two_factor_auth import role_requires_mfa, encrypt_totp_secret, decrypt_totp_secret
+from two_factor_auth import role_requires_mfa, encrypt_totp_secret, require_valid_enabled_totp_secret
 
 
 def _linked_instagram_for_facebook(cur, facebook_account_id):
@@ -1800,16 +1800,11 @@ def setup_auth(server: Flask):
                         totp_enabled = bool(mfa_row and mfa_row[0])
                         encrypted_totp_secret = mfa_row[1] if mfa_row else None
                         enabled = False
-                        if totp_enabled:
-                            # An enabled flag without a decryptable secret is a
-                            # corrupt security state: never downgrade to password-only.
-                            if not encrypted_totp_secret:
-                                raise RuntimeError("Conta com TOTP activo sem segredo cifrado.")
-                            try:
-                                decrypt_totp_secret(encrypted_totp_secret)
-                            except (ValueError, RuntimeError, TypeError):
-                                raise RuntimeError("Segredo TOTP activo inválido ou ilegível.")
-                            enabled = True
+                        # An enabled flag without a decryptable secret is a
+                        # corrupt security state: never downgrade to password-only.
+                        enabled = require_valid_enabled_totp_secret(
+                            totp_enabled, encrypted_totp_secret
+                        )
                         mfa_required = enabled or role_policy_requires_mfa
                         if enabled:
                             pending["totp_secret_encrypted"] = encrypted_totp_secret
