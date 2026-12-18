@@ -23,6 +23,7 @@ from two_factor_auth import (
     legacy_hash_recovery_code,
     provisioning_uri,
     verify_totp,
+    totp_replay_subject_key,
 )
 
 _MFA_PAGE = """<!doctype html><html lang="pt"><meta charset="utf-8">
@@ -61,10 +62,11 @@ def register_two_factor_routes(server):
         if not isinstance(issued_at, int) or int(time.time()) - issued_at > 600:
             session.clear()
             return redirect(url_for("login"))
-        subject_key = hashlib.sha256(
-            (("admin:" if pending.get("admin") else "user:") +
-             str(pending.get("username", "")).strip().lower()).encode("utf-8")
-        ).hexdigest()
+        subject_key = totp_replay_subject_key(
+            user_id=pending.get("user_id"),
+            username=pending.get("username"),
+            admin=bool(pending.get("admin")),
+        )
         if _mfa_is_locked(subject_key):
             session.clear()
             return render_template_string(
@@ -218,7 +220,7 @@ def register_two_factor_routes(server):
             encrypted_secret = account[2]
             if not encrypted_secret or not current_code:
                 return "Confirme o segundo factor actual para reconfigurar o 2FA.", 403
-            subject_key = hashlib.sha256(("user:" + str(user_id)).encode("utf-8")).hexdigest()
+            subject_key = totp_replay_subject_key(user_id=user_id)
             factor_ok = False
             try:
                 factor_ok = _verify_totp_once(
