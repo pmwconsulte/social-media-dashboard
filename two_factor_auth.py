@@ -126,3 +126,13 @@ def totp_replay_subject_key(user_id=None, username=None, admin=False):
     if not identity:
         raise ValueError("Identidade MFA inválida para protecção contra reutilização.")
     return hashlib.sha256((namespace + identity).encode("utf-8")).hexdigest()
+
+
+def require_valid_enabled_totp_secret(enabled, encrypted_secret):
+    """Fail closed if an enabled account has no valid encrypted TOTP secret."""
+    if not enabled:
+        return False
+    if not encrypted_secret:
+        raise ValueError("Conta com TOTP activo sem segredo cifrado.")
+    decrypt_totp_secret(encrypted_secret)
+    return True
