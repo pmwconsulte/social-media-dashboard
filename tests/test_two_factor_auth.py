@@ -56,10 +56,41 @@ class TotpPrimitiveTests(unittest.TestCase):
         self.assertIsNone(hash_recovery_code("bad"))
         self.assertNotEqual(hash_recovery_code(codes[0]), codes[0])
 
-    def test_recovery_hmac_requires_independent_secret(self):
+    def test_recovery_hmac_requires_configured_secret(self):
         code = generate_recovery_codes()[0]
         with patch.dict(os.environ, {"TOTP_RECOVERY_HMAC_KEY": ""}):
-            with self.assertRaises(RuntimeError):
+            with self.assertRaisesRegex(RuntimeError, "não está configurada"):
+                hash_recovery_code(code)
+
+    def test_recovery_hmac_rejects_secret_shorter_than_32_bytes(self):
+        code = generate_recovery_codes()[0]
+        with patch.dict(os.environ, {"TOTP_RECOVERY_HMAC_KEY": "x" * 31}):
+            with self.assertRaisesRegex(RuntimeError, "32 bytes"):
+                hash_recovery_code(code)
+
+    def test_recovery_hmac_accepts_secret_of_exactly_32_bytes(self):
+        code = generate_recovery_codes()[0]
+        with patch.dict(os.environ, {"TOTP_RECOVERY_HMAC_KEY": "x" * 32}):
+            self.assertEqual(len(hash_recovery_code(code)), 64)
+
+    def test_recovery_hmac_counts_utf8_bytes_not_characters(self):
+        code = generate_recovery_codes()[0]
+        with patch.dict(os.environ, {"TOTP_RECOVERY_HMAC_KEY": "é" * 16}):
+            self.assertEqual(len(hash_recovery_code(code)), 64)
+        with patch.dict(os.environ, {"TOTP_RECOVERY_HMAC_KEY": "é" * 15}):
+            with self.assertRaisesRegex(RuntimeError, "32 bytes"):
+                hash_recovery_code(code)
+
+    def test_recovery_hmac_rejects_surrounding_whitespace(self):
+        code = generate_recovery_codes()[0]
+        with patch.dict(os.environ, {"TOTP_RECOVERY_HMAC_KEY": " " + "x" * 32}):
+            with self.assertRaisesRegex(RuntimeError, "espaços"):
+                hash_recovery_code(code)
+
+    def test_recovery_hmac_rejects_control_characters(self):
+        code = generate_recovery_codes()[0]
+        with patch.dict(os.environ, {"TOTP_RECOVERY_HMAC_KEY": "x" * 31 + "\\n"}):
+            with self.assertRaisesRegex(RuntimeError, "controlo"):
                 hash_recovery_code(code)
 
     def test_legacy_recovery_hash_only_accepts_old_eight_character_format(self):
