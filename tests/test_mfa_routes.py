@@ -59,6 +59,11 @@ def make_client(monkeypatch, connection):
         lambda current_session: True,
     )
     monkeypatch.setattr(
+        mfa_routes,
+        "refresh_session_identity",
+        lambda current_session: True,
+    )
+    monkeypatch.setattr(
         auth,
         "refresh_session_identity",
         lambda current_session: True,
@@ -301,3 +306,76 @@ def test_mfa_reconfiguration_requires_existing_second_factor(monkeypatch):
     with client.session_transaction() as current_session:
         assert current_session.get("authenticated") is True
         assert "mfa_pending" not in current_session
+
+
+
+def test_mfa_reconfiguration_revalidates_database_identity(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    monkeypatch.setattr(mfa_routes, "refresh_session_identity", lambda current_session: False)
+    with client.session_transaction() as current_session:
+        current_session.update({
+            "authenticated": True, "username": "owner", "user_id": "user-1",
+            "workspace_id": "workspace-1", "workspace_slug": "pmw-default",
+            "role": "owner",
+        })
+        csrf = issue_csrf_token(current_session)
+
+    response = client.post("/account/security/enable", data={
+        "csrf_token": csrf, "current_password": "correct-password",
+    })
+    assert response.status_code == 302
+    assert response.headers["Location"].startswith("/login")
+    assert connection.fake_cursor.calls == []
+
+
+def test_mfa_reconfiguration_blocks_when_rate_limited(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    monkeypatch.setattr(mfa_routes, "_mfa_is_locked", lambda subject: True)
+    with client.session_transaction() as current_session:
+        current_session.update({
+            "authenticated": True, "username": "owner", "user_id": "user-1",
+            "workspace_id": "workspace-1", "workspace_slug": "pmw-default",
+            "role": "owner",
+        })
+        csrf = issue_csrf_token(current_session)
+
+    response = client.post("/account/security/enable", data={
+        "csrf_token": csrf, "current_password": "wrong-password",
+    })
+    assert response.status_code == 429
+    assert connection.fake_cursor.calls == []
+
+
+def test_mfa_reconfiguration_records_invalid_password_attempt(monkeypatch):
+    import bcrypt
+
+    class AccountCursor(FakeCursor):
+        def execute(self, sql, params=None):
+            self.calls.append((" ".join(sql.split()), params))
+            if "SELECT password_hash" in sql:
+                self.row = (bcrypt.hashpw(b"correct-password", bcrypt.gensalt()).decode(), False, None)
+            else:
+                self.row = None
+
+    class AccountConnection(FakeConnection):
+        def __init__(self):
+            super().__init__()
+            self.fake_cursor = AccountCursor()
+
+    connection = AccountConnection()
+    client = make_client(monkeypatch, connection)
+    with client.session_transaction() as current_session:
+        current_session.update({
+            "authenticated": True, "username": "owner", "user_id": "user-1",
+            "workspace_id": "workspace-1", "workspace_slug": "pmw-default",
+            "role": "owner",
+        })
+        csrf = issue_csrf_token(current_session)
+
+    response = client.post("/account/security/enable", data={
+        "csrf_token": csrf, "current_password": "wrong-password",
+    })
+    assert response.status_code == 403
+    assert any("INSERT INTO mfa_login_attempts" in sql for sql, _ in connection.fake_cursor.calls)
