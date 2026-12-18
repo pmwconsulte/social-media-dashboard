@@ -18,10 +18,22 @@ RECOVERY_CODE_LENGTH = 16
 
 
 def _recovery_hmac_key():
-    key = os.environ.get("TOTP_RECOVERY_HMAC_KEY", "").strip()
-    if len(key.encode("utf-8")) < 32:
+    key = os.environ.get("TOTP_RECOVERY_HMAC_KEY", "")
+    if not key:
+        raise RuntimeError("TOTP_RECOVERY_HMAC_KEY não está configurada.")
+    if key != key.strip():
+        raise RuntimeError(
+            "TOTP_RECOVERY_HMAC_KEY não pode conter espaços no início ou no fim."
+        )
+    try:
+        key_bytes = key.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise RuntimeError("TOTP_RECOVERY_HMAC_KEY tem uma codificação inválida.") from exc
+    if len(key_bytes) < 32:
         raise RuntimeError("TOTP_RECOVERY_HMAC_KEY deve ter pelo menos 32 bytes.")
-    return key.encode("utf-8")
+    if any(ord(character) < 32 or ord(character) == 127 for character in key):
+        raise RuntimeError("TOTP_RECOVERY_HMAC_KEY não pode conter caracteres de controlo.")
+    return key_bytes
 
 
 def _cipher():
