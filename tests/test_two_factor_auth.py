@@ -13,6 +13,7 @@ from two_factor_auth import (
     provisioning_uri,
     role_requires_mfa,
     verify_totp,
+    totp_replay_subject_key,
 )
 
 
@@ -69,6 +70,16 @@ class TotpPrimitiveTests(unittest.TestCase):
         with patch.dict(os.environ, {"TOTP_ENCRYPTION_KEY": ""}):
             with self.assertRaises(RuntimeError):
                 encrypt_totp_secret("secret")
+
+    def test_totp_replay_subject_key_is_stable_for_user_identity(self):
+        login_key = totp_replay_subject_key(user_id="user-123", username="owner@example.com")
+        reconfigure_key = totp_replay_subject_key(user_id="user-123")
+        self.assertEqual(login_key, reconfigure_key)
+        self.assertNotEqual(login_key, totp_replay_subject_key(user_id="user-456"))
+
+    def test_totp_replay_subject_key_rejects_missing_identity(self):
+        with self.assertRaises(ValueError):
+            totp_replay_subject_key()
 
     def test_role_policy(self):
         for role in ("owner", "admin", "billing_manager"):
