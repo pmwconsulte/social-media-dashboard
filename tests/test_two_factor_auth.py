@@ -89,7 +89,7 @@ class TotpPrimitiveTests(unittest.TestCase):
 
     def test_recovery_hmac_rejects_control_characters(self):
         code = generate_recovery_codes()[0]
-        with patch.dict(os.environ, {"TOTP_RECOVERY_HMAC_KEY": "x" * 31 + "\\n"}):
+        with patch.dict(os.environ, {"TOTP_RECOVERY_HMAC_KEY": "x" * 31 + "\n"}):
             with self.assertRaisesRegex(RuntimeError, "controlo"):
                 hash_recovery_code(code)
 
