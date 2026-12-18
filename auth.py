@@ -1796,8 +1796,10 @@ def setup_auth(server: Flask):
                                 mfa_row = cur.fetchone()
                         finally:
                             conn.close()
-                        role_policy_requires_mfa = bool(mfa_row and mfa_row[2])
-                        totp_enabled = bool(mfa_row and mfa_row[0])
+                        if not mfa_row:
+                            raise RuntimeError("Não foi possível carregar o estado MFA da conta.")
+                        role_policy_requires_mfa = bool(mfa_row[2])
+                        totp_enabled = bool(mfa_row[0])
                         encrypted_totp_secret = mfa_row[1] if mfa_row else None
                         enabled = False
                         # An enabled flag without a decryptable secret is a
