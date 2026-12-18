@@ -113,3 +113,16 @@ def role_requires_mfa(organization_role):
     return (organization_role or "").strip().lower() in {
         "owner", "admin", "billing_manager"
     }
+
+
+def totp_replay_subject_key(user_id=None, username=None, admin=False):
+    """Return one stable replay-guard identity across every tenant MFA flow."""
+    if admin:
+        identity = str(username or "").strip().lower()
+        namespace = "admin:"
+    else:
+        identity = str(user_id or "").strip()
+        namespace = "user:"
+    if not identity:
+        raise ValueError("Identidade MFA inválida para protecção contra reutilização.")
+    return hashlib.sha256((namespace + identity).encode("utf-8")).hexdigest()
