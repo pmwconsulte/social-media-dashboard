@@ -1447,6 +1447,9 @@ def traduzir_texto(valor):
         return valor
     for origem, destino in sorted(EN_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True):
         valor = valor.replace(origem, destino)
+    # "Data" is a Portuguese chart label (date), but "Data unavailable" is
+    # already valid English. Restore this phrase after generic substitutions.
+    valor = valor.replace("Date unavailable", "Data unavailable")
     return valor
 
 def traduzir_saida(valor, idioma):
