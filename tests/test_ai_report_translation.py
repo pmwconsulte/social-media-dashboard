@@ -40,7 +40,7 @@ def test_dynamic_report_values_and_missing_data_are_translated():
         "Score IA indisponível: são necessários pelo menos 7 dias válidos (actualmente 0).":
             "AI Score unavailable: at least 7 valid days are required (currently 0).",
         "Score IA: 52/100 — Muito Bom (calculado com 14 dias válidos)":
-            "AI Score: 52/100 — Muito Bom (calculated with 14 valid days)",
+            "AI Score: 52/100 — Very Good (calculated with 14 valid days)",
     }
     for source, expected in examples.items():
         assert _translate(source, translations) == expected
