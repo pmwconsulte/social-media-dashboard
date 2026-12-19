@@ -293,7 +293,7 @@ def test_mfa_reconfiguration_requires_existing_second_factor(monkeypatch):
 
     connection = AccountConnection()
     client = make_client(monkeypatch, connection)
-    monkeypatch.setenv("TOTP_ENCRYPTION_KEY", "test-placeholder")
+    monkeypatch.setenv("TOTP_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
     monkeypatch.setenv("TOTP_RECOVERY_HMAC_KEY", "test-recovery-hmac-key-at-least-32-bytes")
     with client.session_transaction() as current_session:
         current_session.update({
