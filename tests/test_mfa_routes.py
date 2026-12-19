@@ -2,6 +2,7 @@ import time
 from unittest.mock import patch
 
 from flask import Flask
+from cryptography.fernet import Fernet
 
 import auth
 import mfa_routes
@@ -50,6 +51,7 @@ class FakeConnection:
 def make_client(monkeypatch, connection):
     monkeypatch.setenv("SECRET_KEY", "test-secret-key")
     monkeypatch.setenv("ADMIN_TOTP_SECRET", "JBSWY3DPEHPK3PXP")
+    monkeypatch.setenv("TOTP_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
     monkeypatch.setenv("TOTP_RECOVERY_HMAC_KEY", "test-recovery-hmac-key-at-least-32-bytes")
 
     app = Flask(__name__)
@@ -254,7 +256,7 @@ def test_mfa_reconfiguration_requires_current_password(monkeypatch):
 
     connection = AccountConnection()
     client = make_client(monkeypatch, connection)
-    monkeypatch.setenv("TOTP_ENCRYPTION_KEY", "test-placeholder")
+    monkeypatch.setenv("TOTP_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
     monkeypatch.setenv("TOTP_RECOVERY_HMAC_KEY", "test-recovery-hmac-key-at-least-32-bytes")
     with client.session_transaction() as current_session:
         current_session.update({
