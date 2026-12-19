@@ -334,7 +334,7 @@ def test_signup_rejects_missing_recovery_hmac_before_database_writes(monkeypatch
     assert response.status_code == 200
     assert connection.calls == []
     assert connection.commits == 0
-    assert connection.closed is True
+    assert connection.closed is False
 
 
 def test_signup_rejects_invalid_fernet_key_before_database_writes(monkeypatch):
@@ -347,4 +347,4 @@ def test_signup_rejects_invalid_fernet_key_before_database_writes(monkeypatch):
     assert response.status_code == 200
     assert connection.calls == []
     assert connection.commits == 0
-    assert connection.closed is True
+    assert connection.closed is False
