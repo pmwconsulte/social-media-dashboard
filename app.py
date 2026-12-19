@@ -1967,11 +1967,16 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
         "RECOMENDAÇÕES PARA A SUA ESTRATÉGIA",
         "PREVISÃO IA — 30 DIAS",
         "RECOMENDAÇÃO",
+        "ACCOUNT PERFORMANCE",
+        "INTELLIGENT ANALYSIS",
+        "STRATEGIC RECOMMENDATIONS",
+        "AI FORECAST — 30 DAYS",
+        "RECOMMENDATION",
     }
     linhas = str(relatorio).splitlines()
     for linha in linhas:
         texto = linha.strip()
-        if not texto or texto in {"RELATÓRIO EXECUTIVO", "RELATÓRIO EXECUTIVO IA"}:
+        if not texto or texto in {"RELATÓRIO EXECUTIVO", "RELATÓRIO EXECUTIVO IA", "AI EXECUTIVE REPORT"}:
             continue
         if set(texto) == {"="}:
             continue
@@ -1990,6 +1995,9 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
             "Seguidores atuais:", "Alcance do último dia com dados consolidados:",
             "Maior alcance diário no período:", "Taxa média de interação:",
             "Score IA:", "Score IA preliminar:", "Crescimento de seguidores no período:",
+            "Current followers:", "Reach on the latest day with consolidated data:",
+            "Highest daily reach in the period:", "Average engagement rate:",
+            "AI Score:", "Follower growth during the period:",
         )):
             if ":" in texto:
                 rotulo, valor = texto.split(":", 1)
