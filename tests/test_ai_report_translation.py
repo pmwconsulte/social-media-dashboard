@@ -17,6 +17,7 @@ def _translation_dictionary():
 def _translate(text, translations):
     for source, target in sorted(translations.items(), key=lambda item: len(item[0]), reverse=True):
         text = text.replace(source, target)
+    text = text.replace("Date unavailable", "Data unavailable")
     return text
 
 
