@@ -1345,13 +1345,111 @@ EN_TRANSLATIONS = {
     "Amostra reduzida (alcance inferior a 30): interpretar os ": "Small sample (reach below 30): treat the ",
     "indicadores como preliminares.": "indicators as preliminary.",
     "Validação recomendada: engajamento superior a 100%; confirmar ": "Validation recommended: engagement above 100%; confirm ",
-    "que interações e alcance usam o mesmo período de referência.": "that interactions and reach use the same reference period."
+    "que interações e alcance usam o mesmo período de referência.": "that interactions and reach use the same reference period.",
+    # Complete executive-report vocabulary and labels. Keep these mappings here
+    # because the report is assembled from deterministic Portuguese templates.
+    "RELATÓRIO EXECUTIVO": "AI EXECUTIVE REPORT",
+    "Período analisado:": "Analysis period:",
+    "Dias com registos disponíveis:": "Days with available records:",
+    "DESEMPENHO DA CONTA": "ACCOUNT PERFORMANCE",
+    "Seguidores atuais:": "Current followers:",
+    "Alcance do último dia com dados consolidados:": "Reach on the latest day with consolidated data:",
+    "Alcance: dados consolidados ainda indisponíveis": "Reach: consolidated data is not yet available",
+    "Maior alcance diário no período:": "Highest daily reach in the period:",
+    "Maior alcance diário: Dados indisponíveis": "Highest daily reach: Data unavailable",
+    "Taxa média de interação:": "Average engagement rate:",
+    "Crescimento de seguidores no período:": "Follower growth during the period:",
+    "Crescimento de seguidores: A reunir histórico": "Follower growth: Historical data is being collected",
+    "ANÁLISE INTELIGENTE": "INTELLIGENT ANALYSIS",
+    "Dias válidos para o Score IA:": "Valid days for the AI Score:",
+    "mínimo para cálculo:": "minimum required:",
+    "referência de estabilidade:": "stability reference:",
+    "Score IA indisponível: são necessários pelo menos ": "AI Score unavailable: at least ",
+    " dias válidos (actualmente ": " valid days are required (currently ",
+    "Nota de maturidade: o Score será apresentado quando existirem pelo menos ": "Maturity note: the Score will be displayed when there are at least ",
+    "Nota do Score: são considerados apenas indicadores oficiais disponíveis; métricas ausentes não são pontuadas nem estimadas.": "Score note: only available official indicators are considered; missing metrics are neither scored nor estimated.",
+    "Projeção indicativa de seguidores em 30 dias:": "Indicative 30-day follower projection:",
+    "Projeção de seguidores: indisponível": "Follower projection: unavailable",
+    "RECOMENDAÇÕES PARA A SUA ESTRATÉGIA": "STRATEGIC RECOMMENDATIONS",
+    "Análise baseada nos indicadores oficiais disponíveis.": "Analysis based on the available official metrics.",
+    "• Alcance: ainda não há valores diários positivos consolidados suficientes para identificar qual conteúdo chegou a mais pessoas.": "• Reach: there are not yet enough consolidated positive daily values to identify which content reached the most people.",
+    "• Crescimento: a audiência variou ": "• Growth: the audience changed by ",
+    " no período. Reforce conteúdos de descoberta e acompanhe quais publicações atraem novos seguidores.": " during the period. Strengthen discovery content and track which posts attract new followers.",
+    "• Crescimento: a audiência variou ": "• Growth: the audience changed by ",
+    "Nota: as conclusões refletem apenas os dados oficiais disponíveis para o período indicado. Projeções são estimativas, não garantias.": "Note: conclusions reflect only the official data available for the stated period. Projections are estimates, not guarantees.",
+    "Score IA ainda indisponível: existem ": "AI Score is not yet available: there are ",
+    " dias distintos com seguidores e taxa de interação válidos; são necessários pelo menos 7.": " distinct days with valid follower and engagement-rate data; at least 7 are required.",
+    "A taxa de interação apresentada é agregada para os últimos 28 dias.": "The displayed engagement rate is aggregated for the last 28 days.",
+    "Histórico insuficiente: existe apenas um dia de dados.": "Insufficient history: data is available for only one day.",
+    "O crescimento histórico não pode ser determinado e a previsão ": "Historical growth cannot be determined and the forecast ",
+    "repete o valor mais recente; não deve ser interpretada como tendência.": "repeats the latest value; it should not be interpreted as a trend.",
+    "Amostra reduzida (alcance inferior a 30): interpretar os ": "Small sample (reach below 30): treat the ",
+    "indicadores como preliminares.": "indicators as preliminary.",
+    "actualmente ": "currently ",
+    " (mínimo para cálculo:": " (minimum required:",
+    "; referência de estabilidade:": "; stability reference:",
+    "Nota de maturidade: a pontuação já é calculável; a referência de 14 dias melhora a estabilidade da análise.": "Maturity note: the score is now calculable; the 14-day reference improves the stability of the analysis.",
+    "Nota de maturidade: análise baseada em 14 ou mais dias válidos.": "Maturity note: analysis is based on 14 or more valid days.",
+    "Score IA indisponível: são necessários pelo menos ": "AI Score unavailable: at least ",
+    "Projeção indicativa de seguidores em 30 dias:": "Indicative 30-day follower projection:",
+    "Potencial de estabilização em ": "Stabilisation potential at ",
+    " seguidores. Recomenda-se reforçar estratégias de aquisição para retomar o crescimento.": " followers. Strengthen acquisition strategies to resume growth.",
+    "• Ponto forte: a taxa média de interação é de ": "• Strength: the average engagement rate is ",
+    "%, um sinal muito positivo de resposta do público. Preserve os temas e a abordagem que estão a gerar participação; teste variações sem abandonar o que já funciona.": "%, a very positive sign of audience response. Preserve the topics and approach generating participation; test variations without abandoning what already works.",
+    "• Envolvimento: a taxa média de interação é de ": "• Engagement: the average engagement rate is ",
+    "%. Experimente chamadas à ação claras, perguntas e conteúdos úteis que incentivem comentários, partilhas e guardados.": "%. Try clear calls to action, questions and useful content that encourages comments, shares and saves.",
+    "• Alcance: o maior alcance diário observado foi de ": "• Reach: the highest observed daily reach was ",
+    ". Identifique a publicação correspondente no Instagram e confirme se foi Reel, carrossel ou imagem antes de repetir o formato.": ". Identify the corresponding Instagram post and confirm whether it was a Reel, carousel or image before repeating the format.",
+    "• Conversão em seguidores: a audiência cresceu ": "• Follower conversion: the audience grew by ",
+    "%. Mantenha uma frequência consistente e inclua convites relevantes para novos visitantes seguirem a conta.": "%. Maintain a consistent posting frequency and include relevant prompts for new visitors to follow the account.",
+    "• Crescimento: não foi registada variação líquida de seguidores no período.": "• Growth: no net change in followers was recorded during the period.",
+    " A conta mantém ": " The account currently has ",
+    " seguidores.": " followers.",
+    " Aproveite o bom envolvimento para incluir convites explícitos para seguir a página e acompanhar a conversão nos próximos dias.": " Use the positive engagement to include explicit prompts to follow the page and monitor conversion over the coming days.",
+    "Score IA atual: ": "Current AI Score: ",
+    "Ainda estamos a reunir dados para identificar oportunidades para a sua conta.": "We are still collecting data to identify opportunities for your account.",
+    "Dados indisponíveis": "Data unavailable",
+    "dados indisponíveis": "data unavailable",
+    "calculado com ": "calculated with ",
+    " dias válidos)": " valid days)",
+    "Período disponível na base de dados": "Period available in the database",
+    "actualmente": "currently",
+    "A reunir histórico": "Collecting historical data",
+    "Projeção de seguidores: indisponível": "Follower projection: unavailable",
+    "Relatório executivo indisponível.": "Executive report unavailable.",
+    "Ainda não existem dados oficiais suficientes para gerar este relatório.": "There is not yet enough official data to generate this report.",
+    "Dados insuficientes para análise.": "Insufficient data for analysis.",
+    "⚠️ Não foi possível gerar o alerta.": "⚠️ Unable to generate the alert.",
+    "💡 Não foi possível gerar a recomendação.": "💡 Unable to generate a recommendation.",
+    "O Score será apresentado quando existirem pelo menos ": "The Score will be displayed when there are at least ",
+    "dias válidos.": "valid days.",
+    "PMW Social Media Dashboard AI - Relatório Executivo": "PMW Social Media Dashboard AI - Executive Report",
+    "Maior alcance diário: Dados indisponíveis": "Highest daily reach: Data unavailable",
+    "Excelente": "Excellent",
+    "Muito Bom": "Very Good",
+    "Regular": "Fair",
+    "Necessita Atenção": "Needs Attention",
+    "Crítico": "Critical",
+    "⚪ Histórico insuficiente": "⚪ Insufficient history",
+    "A taxa média de interação": "The average engagement rate",
+    "A audiência": "The audience",
+    "A conta mantém": "The account currently has",
+    # Mixed-language fragments already emitted by the previous partial translator.
+    "Reach: dados consolidados ainda indisponíveis": "Reach: consolidated data is not yet available",
+    "Maior reach diário: Dados indisponíveis": "Highest daily reach: Data unavailable",
+    "Growth de followers no período:": "Follower growth during the period:",
+    "Taxa média de interação: Dados indisponíveis": "Average engagement rate: Data unavailable",
+    "Growth de followers": "Follower growth",
+    "Maior reach diário": "Highest daily reach"
 }
 def traduzir_texto(valor):
     if not isinstance(valor, str):
         return valor
     for origem, destino in sorted(EN_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True):
         valor = valor.replace(origem, destino)
+    # "Data" is a Portuguese chart label (date), but "Data unavailable" is
+    # already valid English. Restore this phrase after generic substitutions.
+    valor = valor.replace("Date unavailable", "Data unavailable")
     return valor
 
 def traduzir_saida(valor, idioma):
@@ -1873,7 +1971,11 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
     documento = SimpleDocTemplate(
         memoria, pagesize=A4, rightMargin=20 * mm, leftMargin=20 * mm,
         topMargin=18 * mm, bottomMargin=18 * mm,
-        title="PMW Social Media Dashboard AI - Relatório Executivo",
+        title=(
+            "PMW Social Media Dashboard AI - Executive Report"
+            if idioma == "en"
+            else "PMW Social Media Dashboard AI - Relatório Executivo"
+        ),
         author="PMW Consultoria & Tecnologia",
     )
     estilos = getSampleStyleSheet()
@@ -1928,11 +2030,17 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
         "RECOMENDAÇÕES PARA A SUA ESTRATÉGIA",
         "PREVISÃO IA — 30 DIAS",
         "RECOMENDAÇÃO",
+        "ACCOUNT PERFORMANCE",
+        "INTELLIGENT ANALYSIS",
+        "STRATEGIC RECOMMENDATIONS",
+        "AI FORECAST — 30 DAYS",
+        "RECOMMENDATION",
+        "DATA QUALITY AND CONFIDENCE",
     }
     linhas = str(relatorio).splitlines()
     for linha in linhas:
         texto = linha.strip()
-        if not texto or texto in {"RELATÓRIO EXECUTIVO", "RELATÓRIO EXECUTIVO IA"}:
+        if not texto or texto in {"RELATÓRIO EXECUTIVO", "RELATÓRIO EXECUTIVO IA", "AI EXECUTIVE REPORT"}:
             continue
         if set(texto) == {"="}:
             continue
@@ -1943,7 +2051,7 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
                 HRFlowable(width="100%", thickness=0.6, color=colors.HexColor("#D7E0E8"), spaceAfter=7),
             ]))
             continue
-        if texto.startswith("Nota:"):
+        if texto.startswith(("Nota:", "Note:")):
             elementos.append(Paragraph(escape(texto), nota))
         elif texto.startswith(("• ", "- ")):
             elementos.append(Paragraph("&#8226;&nbsp;" + escape(texto[2:]), corpo))
@@ -1951,6 +2059,9 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
             "Seguidores atuais:", "Alcance do último dia com dados consolidados:",
             "Maior alcance diário no período:", "Taxa média de interação:",
             "Score IA:", "Score IA preliminar:", "Crescimento de seguidores no período:",
+            "Current followers:", "Reach on the latest day with consolidated data:",
+            "Highest daily reach in the period:", "Average engagement rate:",
+            "AI Score:", "Follower growth during the period:",
         )):
             if ":" in texto:
                 rotulo, valor = texto.split(":", 1)
@@ -1970,9 +2081,10 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
     nome_ficheiro = "".join(
         ch.lower() if ch.isalnum() else "-" for ch in nome_plataforma
     ).strip("-") or "redes-sociais"
+    prefixo_ficheiro = "pmw-ai-executive-report" if idioma == "en" else "pmw-relatorio-executivo"
     return dcc.send_bytes(
         memoria.getvalue(),
-        filename=f"pmw-relatorio-executivo-{nome_ficheiro}.pdf",
+        filename=f"{prefixo_ficheiro}-{nome_ficheiro}.pdf",
         type="application/pdf",
     )
 
