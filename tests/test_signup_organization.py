@@ -79,6 +79,7 @@ class FakeConnection:
 def make_client(monkeypatch, connection):
     monkeypatch.setenv("SECRET_KEY", "test-secret-key")
     monkeypatch.setenv("TOTP_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
+    monkeypatch.setenv("TOTP_RECOVERY_HMAC_KEY", "test-recovery-hmac-key-at-least-32-bytes")
 
     app = Flask(__name__)
     app.config.update(TESTING=True)
@@ -322,3 +323,29 @@ def test_signup_rejects_invalid_input_without_database_writes(monkeypatch):
     assert connection.commits == 0
     assert connection.rollbacks == 0
     assert connection.closed is False
+
+
+def test_signup_rejects_missing_recovery_hmac_before_database_writes(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    monkeypatch.delenv("TOTP_RECOVERY_HMAC_KEY")
+
+    response = submit_signup(client, email="missing-hmac@example.com")
+
+    assert response.status_code == 200
+    assert connection.calls == []
+    assert connection.commits == 0
+    assert connection.closed is True
+
+
+def test_signup_rejects_invalid_fernet_key_before_database_writes(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    monkeypatch.setenv("TOTP_ENCRYPTION_KEY", "not-a-fernet-key")
+
+    response = submit_signup(client, email="invalid-fernet@example.com")
+
+    assert response.status_code == 200
+    assert connection.calls == []
+    assert connection.commits == 0
+    assert connection.closed is True
