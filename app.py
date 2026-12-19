@@ -1407,7 +1407,23 @@ EN_TRANSLATIONS = {
     " seguidores.": " followers.",
     " Aproveite o bom envolvimento para incluir convites explícitos para seguir a página e acompanhar a conversão nos próximos dias.": " Use the positive engagement to include explicit prompts to follow the page and monitor conversion over the coming days.",
     "Score IA atual: ": "Current AI Score: ",
-    "Ainda estamos a reunir dados para identificar oportunidades para a sua conta.": "We are still collecting data to identify opportunities for your account."
+    "Ainda estamos a reunir dados para identificar oportunidades para a sua conta.": "We are still collecting data to identify opportunities for your account.",
+    "Dados indisponíveis": "Data unavailable",
+    "dados indisponíveis": "data unavailable",
+    "calculado com ": "calculated with ",
+    " dias válidos)": " valid days)",
+    "Período disponível na base de dados": "Period available in the database",
+    "actualmente": "currently",
+    "A reunir histórico": "Collecting historical data",
+    "Projeção de seguidores: indisponível": "Follower projection: unavailable",
+    "Relatório executivo indisponível.": "Executive report unavailable.",
+    "Ainda não existem dados oficiais suficientes para gerar este relatório.": "There is not yet enough official data to generate this report.",
+    "Dados insuficientes para análise.": "Insufficient data for analysis.",
+    "⚠️ Não foi possível gerar o alerta.": "⚠️ Unable to generate the alert.",
+    "💡 Não foi possível gerar a recomendação.": "💡 Unable to generate a recommendation.",
+    "O Score será apresentado quando existirem pelo menos ": "The Score will be displayed when there are at least ",
+    "dias válidos.": "valid days.",
+    "PMW Social Media Dashboard AI - Relatório Executivo": "PMW Social Media Dashboard AI - Executive Report"
 }
 def traduzir_texto(valor):
     if not isinstance(valor, str):
