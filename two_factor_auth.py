@@ -46,6 +46,12 @@ def _cipher():
         raise RuntimeError("TOTP_ENCRYPTION_KEY inválida; use uma chave Fernet.") from exc
 
 
+def validate_mfa_configuration():
+    """Validate both independent MFA secrets before starting enrollment."""
+    _cipher()
+    _recovery_hmac_key()
+    return True
+
 def generate_totp_secret():
     return pyotp.random_base32()
 
