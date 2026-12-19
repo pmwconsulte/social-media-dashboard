@@ -37,7 +37,7 @@ def _recovery_hmac_key():
 
 
 def _cipher():
-    key = __import__("os").environ.get("TOTP_ENCRYPTION_KEY", "").strip()
+    key = os.environ.get("TOTP_ENCRYPTION_KEY", "")
     if not key:
         raise RuntimeError("TOTP_ENCRYPTION_KEY não está configurada.")
     try:
