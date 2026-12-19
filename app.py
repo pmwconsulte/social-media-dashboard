@@ -1961,7 +1961,11 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
     documento = SimpleDocTemplate(
         memoria, pagesize=A4, rightMargin=20 * mm, leftMargin=20 * mm,
         topMargin=18 * mm, bottomMargin=18 * mm,
-        title="PMW Social Media Dashboard AI - Relatório Executivo",
+        title=(
+            "PMW Social Media Dashboard AI - Executive Report"
+            if idioma == "en"
+            else "PMW Social Media Dashboard AI - Relatório Executivo"
+        ),
         author="PMW Consultoria & Tecnologia",
     )
     estilos = getSampleStyleSheet()
@@ -2021,6 +2025,7 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
         "STRATEGIC RECOMMENDATIONS",
         "AI FORECAST — 30 DAYS",
         "RECOMMENDATION",
+        "DATA QUALITY AND CONFIDENCE",
     }
     linhas = str(relatorio).splitlines()
     for linha in linhas:
@@ -2036,7 +2041,7 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
                 HRFlowable(width="100%", thickness=0.6, color=colors.HexColor("#D7E0E8"), spaceAfter=7),
             ]))
             continue
-        if texto.startswith("Nota:"):
+        if texto.startswith(("Nota:", "Note:")):
             elementos.append(Paragraph(escape(texto), nota))
         elif texto.startswith(("• ", "- ")):
             elementos.append(Paragraph("&#8226;&nbsp;" + escape(texto[2:]), corpo))
@@ -2066,9 +2071,10 @@ def descarregar_relatorio_pdf(n_clicks, relatorio, idioma="pt", plataforma="Inst
     nome_ficheiro = "".join(
         ch.lower() if ch.isalnum() else "-" for ch in nome_plataforma
     ).strip("-") or "redes-sociais"
+    prefixo_ficheiro = "pmw-ai-executive-report" if idioma == "en" else "pmw-relatorio-executivo"
     return dcc.send_bytes(
         memoria.getvalue(),
-        filename=f"pmw-relatorio-executivo-{nome_ficheiro}.pdf",
+        filename=f"{prefixo_ficheiro}-{nome_ficheiro}.pdf",
         type="application/pdf",
     )
 
