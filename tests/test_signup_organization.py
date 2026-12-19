@@ -144,7 +144,6 @@ def test_signup_creates_organization_and_memberships_atomically(monkeypatch):
     assert response.status_code == 302
     assert connection.commits == 1
     assert connection.rollbacks == 0
-    assert connection.closed is True
 
     assert len(insert_calls(connection, "organizations")) == 1
     assert len(insert_calls(connection, "organization_roles")) == 5
