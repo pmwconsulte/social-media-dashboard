@@ -22,6 +22,7 @@ from two_factor_auth import (
     hash_recovery_code,
     legacy_hash_recovery_code,
     provisioning_uri,
+    validate_mfa_configuration,
     verify_totp,
     totp_replay_subject_key,
 )
@@ -179,7 +180,9 @@ def register_two_factor_routes(server):
             return "Não foi possível validar a sessão. Inicie sessão novamente.", 503
         if not valid_csrf_token(session, request.form.get("csrf_token", "")):
             return "Pedido inválido ou expirado.", 400
-        if len(os.getenv("TOTP_RECOVERY_HMAC_KEY", "").encode("utf-8")) < 32:
+        try:
+            validate_mfa_configuration()
+        except (RuntimeError, ValueError):
             return "A configuração segura do 2FA está indisponível. Contacte a equipa técnica.", 503
 
         user_id = session.get("user_id")
