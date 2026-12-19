@@ -1433,7 +1433,14 @@ EN_TRANSLATIONS = {
     "⚪ Histórico insuficiente": "⚪ Insufficient history",
     "A taxa média de interação": "The average engagement rate",
     "A audiência": "The audience",
-    "A conta mantém": "The account currently has"
+    "A conta mantém": "The account currently has",
+    # Mixed-language fragments already emitted by the previous partial translator.
+    "Reach: dados consolidados ainda indisponíveis": "Reach: consolidated data is not yet available",
+    "Maior reach diário: Dados indisponíveis": "Highest daily reach: Data unavailable",
+    "Growth de followers no período:": "Follower growth during the period:",
+    "Taxa média de interação: Dados indisponíveis": "Average engagement rate: Data unavailable",
+    "Growth de followers": "Follower growth",
+    "Maior reach diário": "Highest daily reach"
 }
 def traduzir_texto(valor):
     if not isinstance(valor, str):
