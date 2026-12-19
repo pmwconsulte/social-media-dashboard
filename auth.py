@@ -34,7 +34,10 @@ from social_identity import (
 from social_account_policy import has_social_account_slot
 from organization_management import register_organization_management_routes
 from mfa_routes import register_two_factor_routes
-from two_factor_auth import role_requires_mfa, encrypt_totp_secret, require_valid_enabled_totp_secret
+from two_factor_auth import (
+    role_requires_mfa, encrypt_totp_secret, require_valid_enabled_totp_secret,
+    validate_mfa_configuration,
+)
 
 
 def _linked_instagram_for_facebook(cur, facebook_account_id):
@@ -1820,8 +1823,16 @@ def setup_auth(server: Flask):
                         valid = False
 
                 if valid and mfa_required:
-                    if pending.get("enroll") and not os.getenv("TOTP_ENCRYPTION_KEY", "").strip():
-                        error = "A configuração segura de 2FA está indisponível. Contacte a equipa técnica."
+                    if pending.get("enroll"):
+                        try:
+                            validate_mfa_configuration()
+                        except (RuntimeError, ValueError):
+                            error = "A configuração segura de 2FA está indisponível. Contacte a equipa técnica."
+                        else:
+                            session.clear()
+                            session["mfa_pending"] = pending
+                            session.permanent = True
+                            return redirect(url_for("login_totp"))
                     else:
                         session.clear()
                         session["mfa_pending"] = pending
@@ -1866,6 +1877,9 @@ def setup_auth(server: Flask):
             else:
                 conn = None
                 try:
+                    # Validate both independent MFA secrets before creating
+                    # any organization, workspace, or owner records.
+                    validate_mfa_configuration()
                     password_hash = bcrypt.hashpw(
                         password.encode("utf-8"), bcrypt.gensalt()
                     ).decode("utf-8")
@@ -1961,8 +1975,6 @@ def setup_auth(server: Flask):
                                 ),
                             )
 
-                        if not os.getenv("TOTP_ENCRYPTION_KEY", "").strip():
-                            raise RuntimeError("TOTP_ENCRYPTION_KEY não está configurada.")
                         conn.commit()
 
                         # New organizations start with an owner who must enrol
