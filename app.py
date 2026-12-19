@@ -1384,7 +1384,30 @@ EN_TRANSLATIONS = {
     "O crescimento histórico não pode ser determinado e a previsão ": "Historical growth cannot be determined and the forecast ",
     "repete o valor mais recente; não deve ser interpretada como tendência.": "repeats the latest value; it should not be interpreted as a trend.",
     "Amostra reduzida (alcance inferior a 30): interpretar os ": "Small sample (reach below 30): treat the ",
-    "indicadores como preliminares.": "indicators as preliminary."
+    "indicadores como preliminares.": "indicators as preliminary.",
+    "actualmente ": "currently ",
+    " (mínimo para cálculo:": " (minimum required:",
+    "; referência de estabilidade:": "; stability reference:",
+    "Nota de maturidade: a pontuação já é calculável; a referência de 14 dias melhora a estabilidade da análise.": "Maturity note: the score is now calculable; the 14-day reference improves the stability of the analysis.",
+    "Nota de maturidade: análise baseada em 14 ou mais dias válidos.": "Maturity note: analysis is based on 14 or more valid days.",
+    "Score IA indisponível: são necessários pelo menos ": "AI Score unavailable: at least ",
+    "Projeção indicativa de seguidores em 30 dias:": "Indicative 30-day follower projection:",
+    "Potencial de estabilização em ": "Stabilisation potential at ",
+    " seguidores. Recomenda-se reforçar estratégias de aquisição para retomar o crescimento.": " followers. Strengthen acquisition strategies to resume growth.",
+    "• Ponto forte: a taxa média de interação é de ": "• Strength: the average engagement rate is ",
+    "%, um sinal muito positivo de resposta do público. Preserve os temas e a abordagem que estão a gerar participação; teste variações sem abandonar o que já funciona.": "%, a very positive sign of audience response. Preserve the topics and approach generating participation; test variations without abandoning what already works.",
+    "• Envolvimento: a taxa média de interação é de ": "• Engagement: the average engagement rate is ",
+    "%. Experimente chamadas à ação claras, perguntas e conteúdos úteis que incentivem comentários, partilhas e guardados.": "%. Try clear calls to action, questions and useful content that encourages comments, shares and saves.",
+    "• Alcance: o maior alcance diário observado foi de ": "• Reach: the highest observed daily reach was ",
+    ". Identifique a publicação correspondente no Instagram e confirme se foi Reel, carrossel ou imagem antes de repetir o formato.": ". Identify the corresponding Instagram post and confirm whether it was a Reel, carousel or image before repeating the format.",
+    "• Conversão em seguidores: a audiência cresceu ": "• Follower conversion: the audience grew by ",
+    "%. Mantenha uma frequência consistente e inclua convites relevantes para novos visitantes seguirem a conta.": "%. Maintain a consistent posting frequency and include relevant prompts for new visitors to follow the account.",
+    "• Crescimento: não foi registada variação líquida de seguidores no período.": "• Growth: no net change in followers was recorded during the period.",
+    " A conta mantém ": " The account currently has ",
+    " seguidores.": " followers.",
+    " Aproveite o bom envolvimento para incluir convites explícitos para seguir a página e acompanhar a conversão nos próximos dias.": " Use the positive engagement to include explicit prompts to follow the page and monitor conversion over the coming days.",
+    "Score IA atual: ": "Current AI Score: ",
+    "Ainda estamos a reunir dados para identificar oportunidades para a sua conta.": "We are still collecting data to identify opportunities for your account."
 }
 def traduzir_texto(valor):
     if not isinstance(valor, str):
