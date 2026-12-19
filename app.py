@@ -1423,7 +1423,17 @@ EN_TRANSLATIONS = {
     "💡 Não foi possível gerar a recomendação.": "💡 Unable to generate a recommendation.",
     "O Score será apresentado quando existirem pelo menos ": "The Score will be displayed when there are at least ",
     "dias válidos.": "valid days.",
-    "PMW Social Media Dashboard AI - Relatório Executivo": "PMW Social Media Dashboard AI - Executive Report"
+    "PMW Social Media Dashboard AI - Relatório Executivo": "PMW Social Media Dashboard AI - Executive Report",
+    "Maior alcance diário: Dados indisponíveis": "Highest daily reach: Data unavailable",
+    "Excelente": "Excellent",
+    "Muito Bom": "Very Good",
+    "Regular": "Fair",
+    "Necessita Atenção": "Needs Attention",
+    "Crítico": "Critical",
+    "⚪ Histórico insuficiente": "⚪ Insufficient history",
+    "A taxa média de interação": "The average engagement rate",
+    "A audiência": "The audience",
+    "A conta mantém": "The account currently has"
 }
 def traduzir_texto(valor):
     if not isinstance(valor, str):
