@@ -1644,6 +1644,14 @@ def setup_auth(server: Flask):
         response.headers["Expires"] = "0"
         return response
 
+    def _mfa_configuration_ready():
+        try:
+            validate_mfa_configuration()
+            return True
+        except (RuntimeError, ValueError) as erro:
+            print(f"[SIGNUP MFA CONFIG ERROR] {type(erro).__name__}")
+            return False
+
     @server.route("/login", methods=["GET", "POST"])
     def login():
         # Permite apenas o script de tradução desta resposta, usando nonce CSP.
@@ -1883,6 +1891,8 @@ def setup_auth(server: Flask):
                 error = "A password deve ter pelo menos 8 caracteres."
             elif password != confirm_password:
                 error = "As passwords não coincidem."
+            elif not _mfa_configuration_ready():
+                error = "A configuração segura de 2FA está indisponível. Contacte a equipa técnica."
             else:
                 conn = None
                 try:
@@ -1984,17 +1994,19 @@ def setup_auth(server: Flask):
                         conn.commit()
 
                         session.clear()
-                        session["authenticated"] = True
-                        session["username"] = email
-                        session["user_id"] = str(user_id)
-                        session["workspace_id"] = str(workspace_id)
-                        session["workspace_slug"] = workspace_slug
-                        session["role"] = "owner"
-                        session["credential_fingerprint"] = credential_fingerprint(
-                            password_hash, server.secret_key
-                        )
+                        session["mfa_pending"] = {
+                            "username": email,
+                            "user_id": str(user_id),
+                            "workspace_id": str(workspace_id),
+                            "workspace_slug": workspace_slug,
+                            "role": "owner",
+                            "credential_fingerprint": credential_fingerprint(
+                                password_hash, server.secret_key
+                            ),
+                            "enroll": True,
+                        }
                         session.permanent = True
-                        return redirect("/")
+                        return redirect(url_for("login_totp"))
 
                 except Exception as erro:
                     if conn:
