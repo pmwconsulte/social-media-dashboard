@@ -34,12 +34,15 @@ class IdentityConnection:
         self.closed = True
 
 
-def make_identity(role="owner", totp_enabled=False, mfa_required=None):
+def make_identity(
+    role="owner", totp_enabled=False, mfa_required=None,
+    organization_id=None, organization_status=None,
+):
     if mfa_required is None:
         mfa_required = role in {"owner", "admin", "billing_manager"}
     return (
         role, "workspace-id", True, "workspace-slug", "password-hash",
-        None, None, totp_enabled, mfa_required,
+        totp_enabled, None, mfa_required, organization_id, organization_status,
     )
 
 
@@ -130,3 +133,55 @@ def test_platform_admin_session_without_mfa_is_revoked(monkeypatch):
         result = security_rbac.refresh_session_identity(session)
         assert result is False
         assert dict(session) == {}
+
+def test_organization_member_with_workspace_owner_role_requires_mfa(monkeypatch):
+    monkeypatch.setattr(
+        "organization_access.get_workspace_membership_role",
+        lambda conn, user_id, workspace_id: "owner",
+    )
+    result, current = run_refresh(
+        monkeypatch,
+        make_identity(
+            "member", mfa_required=False,
+            organization_id="organization-id", organization_status="active",
+        ),
+        base_session("member"),
+    )
+    assert result is False
+    assert current == {}
+
+
+def test_organization_member_with_workspace_admin_role_requires_mfa(monkeypatch):
+    monkeypatch.setattr(
+        "organization_access.get_workspace_membership_role",
+        lambda conn, user_id, workspace_id: "admin",
+    )
+    result, current = run_refresh(
+        monkeypatch,
+        make_identity(
+            "member", mfa_required=False,
+            organization_id="organization-id", organization_status="active",
+        ),
+        base_session("member"),
+    )
+    assert result is False
+    assert current == {}
+
+
+def test_workspace_owner_with_verified_mfa_is_accepted(monkeypatch):
+    monkeypatch.setattr(
+        "organization_access.get_workspace_membership_role",
+        lambda conn, user_id, workspace_id: "owner",
+    )
+    result, current = run_refresh(
+        monkeypatch,
+        make_identity(
+            "member", mfa_required=False,
+            organization_id="organization-id", organization_status="active",
+        ),
+        base_session("member", mfa_verified=True),
+    )
+    assert result is True
+    assert current["role"] == "owner"
+    assert current["mfa_verified"] is True
+
