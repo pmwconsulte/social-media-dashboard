@@ -406,27 +406,25 @@ def _consume_recovery_code(user_id, code):
 
 
 def _complete_login(pending):
-    if pending.get("authenticated_after_mfa"):
-        session.clear()
-        session.update({
-            "authenticated": True,
-            "username": pending["username"],
-            "user_id": pending["user_id"],
-            "workspace_id": pending["workspace_id"],
-            "workspace_slug": pending["workspace_slug"],
-            "role": pending["role"],
-            "credential_fingerprint": pending["credential_fingerprint"],
-            "mfa_verified": True,
-        })
-        session.permanent = True
-        return redirect("/")
-    # Login flow stores the same identity fields, but never grants access
-    # until the second factor has been verified.
+    # Rebuild the authenticated session only after the second factor succeeds.
+    # Immediately revalidate the identity and current organization/workspace
+    # memberships so changes during the pending-MFA window cannot grant stale access.
     session.clear()
     session["authenticated"] = True
-    for key in ("username", "user_id", "workspace_id", "workspace_slug", "role", "credential_fingerprint"):
+    for key in (
+        "username", "user_id", "workspace_id", "workspace_slug", "role",
+        "credential_fingerprint",
+    ):
         if pending.get(key) is not None:
             session[key] = pending[key]
     session["mfa_verified"] = True
     session.permanent = True
+    try:
+        if not refresh_session_identity(session):
+            session.clear()
+            return redirect(url_for("login"))
+    except Exception as erro:
+        print(f"[MFA SESSION REVALIDATION ERROR] {type(erro).__name__}")
+        session.clear()
+        return redirect(url_for("login"))
     return redirect("/")
