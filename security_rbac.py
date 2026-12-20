@@ -112,6 +112,22 @@ def refresh_session_identity(session):
                 cur.execute(
                     """SELECT u.role, u.workspace_id, COALESCE(u.is_active, TRUE),
                               w.slug, u.password_hash,
+                              COALESCE(u.totp_enabled, FALSE), u.totp_secret_encrypted,
+                              (
+                                  LOWER(COALESCE(u.role, '')) IN
+                                      ('owner', 'admin', 'billing_manager')
+                                  OR EXISTS (
+                                      SELECT 1
+                                      FROM public.organization_memberships om
+                                      JOIN public.organization_roles r
+                                        ON r.id = om.role_id
+                                       AND r.organization_id = om.organization_id
+                                      WHERE om.user_id = u.id
+                                        AND om.is_active = TRUE
+                                        AND r.role_key IN
+                                            ('owner', 'admin', 'billing_manager')
+                                  )
+                              ) AS db_mfa_required,
                               w.organization_id, o.status
                        FROM users u
                        JOIN workspaces w ON w.id = u.workspace_id
@@ -131,6 +147,9 @@ def refresh_session_identity(session):
                 is_active,
                 db_workspace_slug,
                 db_password_hash,
+                totp_enabled,
+                totp_secret_encrypted,
+                db_mfa_required,
                 db_organization_id,
                 db_organization_status,
             ) = identity
@@ -171,6 +190,21 @@ def refresh_session_identity(session):
                     session.clear()
                     return False
 
+            from two_factor_auth import (
+                require_valid_enabled_totp_secret, role_requires_mfa,
+            )
+            enabled_totp = require_valid_enabled_totp_secret(
+                bool(totp_enabled), totp_secret_encrypted
+            )
+            mfa_required = (
+                bool(db_mfa_required)
+                or enabled_totp
+                or role_requires_mfa(None, effective_role)
+            )
+            if mfa_required and session.get("mfa_verified") is not True:
+                session.clear()
+                return False
+
             session["role"] = effective_role
             session["organization_id"] = db_organization_id
             return True
@@ -192,6 +226,7 @@ def refresh_session_identity(session):
             or not expected_fingerprint
             or not isinstance(supplied_fingerprint, str)
             or not hmac.compare_digest(expected_fingerprint, supplied_fingerprint)
+            or session.get("mfa_verified") is not True
         ):
             session.clear()
             return False
