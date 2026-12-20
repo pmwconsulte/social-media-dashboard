@@ -1645,18 +1645,7 @@ def setup_auth(server: Flask):
         return response
 
     @server.route("/login", methods=["GET", "POST"])
-    def _workspace_has_organization(conn, workspace_id):
-    """Return whether a workspace is organization-scoped."""
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT organization_id IS NOT NULL FROM workspaces WHERE id=%s LIMIT 1",
-            (workspace_id,),
-        )
-        row = cur.fetchone()
-    return bool(row and row[0])
-
-
-def login():
+    def login():
         # Permite apenas o script de tradução desta resposta, usando nonce CSP.
         g.csp_nonce = secrets.token_urlsafe(18)
         if session.get("authenticated"):
@@ -1814,13 +1803,20 @@ def login():
                             encrypted_totp_secret = mfa_row[1]
                             db_mfa_required = bool(mfa_row[2])
                             effective_workspace_role = user_role
-                            if user_workspace_slug and workspace_id:
-                                cur_conn_role = get_workspace_membership_role(
+                            with conn.cursor() as role_cur:
+                                role_cur.execute(
+                                    "SELECT organization_id IS NOT NULL FROM workspaces WHERE id=%s LIMIT 1",
+                                    (workspace_id,),
+                                )
+                                workspace_is_organization_scoped = bool(
+                                    (role_cur.fetchone() or (False,))[0]
+                                )
+                            if workspace_is_organization_scoped:
+                                effective_workspace_role = get_workspace_membership_role(
                                     conn, user_id, workspace_id
-                                ) if _workspace_has_organization(conn, workspace_id) else user_role
-                                if cur_conn_role is None:
+                                )
+                                if effective_workspace_role is None:
                                     raise RuntimeError("Membership organizacional ou de workspace inválida.")
-                                effective_workspace_role = cur_conn_role
                             enabled = require_valid_enabled_totp_secret(
                                 totp_enabled, encrypted_totp_secret
                             )
