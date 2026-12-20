@@ -33,6 +33,12 @@ from social_identity import (
 )
 from social_account_policy import has_social_account_slot
 from organization_management import register_organization_management_routes
+from organization_access import get_workspace_membership_role
+from mfa_routes import register_two_factor_routes
+from two_factor_auth import (
+    role_requires_mfa, require_valid_enabled_totp_secret,
+    validate_mfa_configuration,
+)
 
 
 def _linked_instagram_for_facebook(cur, facebook_account_id):
@@ -1349,6 +1355,7 @@ def setup_auth(server: Flask):
     """Configure secure session authentication for the Dash server."""
     register_facebook_posts_route(server, get_connection, _token_cipher)
     register_organization_management_routes(server, get_connection)
+    register_two_factor_routes(server)
     secret_key = os.getenv("SECRET_KEY")
     if not secret_key:
         raise RuntimeError("SECRET_KEY não está configurada no ambiente.")
@@ -1638,7 +1645,18 @@ def setup_auth(server: Flask):
         return response
 
     @server.route("/login", methods=["GET", "POST"])
-    def login():
+    def _workspace_has_organization(conn, workspace_id):
+    """Return whether a workspace is organization-scoped."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT organization_id IS NOT NULL FROM workspaces WHERE id=%s LIMIT 1",
+            (workspace_id,),
+        )
+        row = cur.fetchone()
+    return bool(row and row[0])
+
+
+def login():
         # Permite apenas o script de tradução desta resposta, usando nonce CSP.
         g.csp_nonce = secrets.token_urlsafe(18)
         if session.get("authenticated"):
@@ -1741,19 +1759,111 @@ def setup_auth(server: Flask):
                     valid = False
 
             if valid and user_workspace_slug and workspace_id:
-                session.clear()
-                session["authenticated"] = True
-                session["username"] = username
-                session["user_id"] = user_id
-                session["workspace_id"] = workspace_id
-                session["workspace_slug"] = user_workspace_slug
-                session["role"] = normalize_role(user_role)
-                if credential_hash:
-                    session["credential_fingerprint"] = credential_fingerprint(
-                        credential_hash, server.secret_key
-                    )
-                session.permanent = True
-                return redirect("/")
+                fingerprint = (
+                    credential_fingerprint(credential_hash, server.secret_key)
+                    if credential_hash else None
+                )
+                pending = {
+                    "username": username,
+                    "user_id": user_id,
+                    "workspace_id": workspace_id,
+                    "workspace_slug": user_workspace_slug,
+                    "role": normalize_role(user_role),
+                    "credential_fingerprint": fingerprint,
+                }
+                mfa_required = False
+
+                if user_role == "platform_admin":
+                    admin_totp_secret = os.getenv("ADMIN_TOTP_SECRET", "").strip()
+                    if not admin_totp_secret:
+                        error = "A autenticação de dois factores do administrador não está configurada. Contacte a equipa técnica."
+                        valid = False
+                    else:
+                        pending["admin"] = True
+                        mfa_required = True
+                elif user_id:
+                    try:
+                        conn = get_connection()
+                        try:
+                            with conn.cursor() as cur:
+                                cur.execute(
+                                    """SELECT COALESCE(u.totp_enabled, FALSE),
+                                              u.totp_secret_encrypted,
+                                              (
+                                                  LOWER(COALESCE(u.role, '')) IN
+                                                      ('owner', 'admin', 'billing_manager')
+                                                  OR EXISTS (
+                                                      SELECT 1
+                                                      FROM organization_memberships om
+                                                      JOIN organization_roles r
+                                                        ON r.id=om.role_id
+                                                       AND r.organization_id=om.organization_id
+                                                      WHERE om.user_id=u.id
+                                                        AND om.is_active=TRUE
+                                                        AND r.role_key IN
+                                                            ('owner', 'admin', 'billing_manager')
+                                                  )
+                                              )
+                                       FROM users u WHERE u.id=%s LIMIT 1""",
+                                    (user_id,),
+                                )
+                                mfa_row = cur.fetchone()
+                            if not mfa_row:
+                                raise RuntimeError("Não foi possível carregar o estado MFA da conta.")
+                            totp_enabled = bool(mfa_row[0])
+                            encrypted_totp_secret = mfa_row[1]
+                            db_mfa_required = bool(mfa_row[2])
+                            effective_workspace_role = user_role
+                            if user_workspace_slug and workspace_id:
+                                cur_conn_role = get_workspace_membership_role(
+                                    conn, user_id, workspace_id
+                                ) if _workspace_has_organization(conn, workspace_id) else user_role
+                                if cur_conn_role is None:
+                                    raise RuntimeError("Membership organizacional ou de workspace inválida.")
+                                effective_workspace_role = cur_conn_role
+                            enabled = require_valid_enabled_totp_secret(
+                                totp_enabled, encrypted_totp_secret
+                            )
+                            mfa_required = (
+                                enabled or db_mfa_required
+                                or role_requires_mfa(None, effective_workspace_role)
+                            )
+                            if enabled:
+                                pending["totp_secret_encrypted"] = encrypted_totp_secret
+                            if mfa_required and not enabled:
+                                pending["enroll"] = True
+                        finally:
+                            conn.close()
+                    except Exception as erro:
+                        print(f"[LOGIN MFA POLICY ERROR] {type(erro).__name__}")
+                        error = "Não foi possível validar a política de segurança. Tente novamente."
+                        valid = False
+
+                if valid and mfa_required:
+                    if pending.get("enroll"):
+                        try:
+                            validate_mfa_configuration()
+                        except (RuntimeError, ValueError):
+                            error = "A configuração segura de 2FA está indisponível. Contacte a equipa técnica."
+                            valid = False
+                    if valid:
+                        session.clear()
+                        session["mfa_pending"] = pending
+                        session.permanent = True
+                        return redirect(url_for("login_totp"))
+
+                if valid and not mfa_required:
+                    session.clear()
+                    session["authenticated"] = True
+                    session["username"] = username
+                    session["user_id"] = user_id
+                    session["workspace_id"] = workspace_id
+                    session["workspace_slug"] = user_workspace_slug
+                    session["role"] = normalize_role(user_role)
+                    if fingerprint:
+                        session["credential_fingerprint"] = fingerprint
+                    session.permanent = True
+                    return redirect("/")
 
             error = "Email/username ou password inválido."
 
