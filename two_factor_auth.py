@@ -127,10 +127,14 @@ def legacy_hash_recovery_code(code):
     return hashlib.sha256(normalized.encode("ascii")).hexdigest()
 
 
-def role_requires_mfa(organization_role):
-    return (organization_role or "").strip().lower() in {
-        "owner", "admin", "billing_manager"
-    }
+def role_requires_mfa(organization_role, workspace_role=None):
+    """Require MFA for privileged organization roles and workspace owners/admins."""
+    organization_role = (organization_role or "").strip().lower()
+    workspace_role = (workspace_role or "").strip().lower()
+    return (
+        organization_role in {"owner", "admin", "billing_manager"}
+        or workspace_role in {"owner", "admin"}
+    )
 
 
 def totp_replay_subject_key(user_id=None, username=None, admin=False):
