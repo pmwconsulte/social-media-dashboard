@@ -135,6 +135,12 @@ class TotpPrimitiveTests(unittest.TestCase):
         for role in ("manager", "member", None):
             self.assertFalse(role_requires_mfa(role))
 
+    def test_workspace_owner_and_admin_require_mfa(self):
+        self.assertTrue(role_requires_mfa("member", "owner"))
+        self.assertTrue(role_requires_mfa("member", "admin"))
+        self.assertFalse(role_requires_mfa("member", "editor"))
+        self.assertFalse(role_requires_mfa("member", "viewer"))
+
 
 if __name__ == "__main__":
     unittest.main()
