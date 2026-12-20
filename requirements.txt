@@ -13,5 +13,4 @@ scikit-learn
 flask-caching
 bcrypt
 PyJWT
-
-cryptography
+\ncryptography\npyotp\n
