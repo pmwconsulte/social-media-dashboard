@@ -94,6 +94,10 @@ def test_privileged_session_with_verified_mfa_is_accepted(monkeypatch):
 
 
 def test_member_with_totp_enabled_must_have_verified_mfa(monkeypatch):
+    monkeypatch.setattr(
+        "two_factor_auth.require_valid_enabled_totp_secret",
+        lambda enabled, encrypted_secret: bool(enabled),
+    )
     result, current = run_refresh(
         monkeypatch,
         make_identity("member", totp_enabled=True),
@@ -104,6 +108,10 @@ def test_member_with_totp_enabled_must_have_verified_mfa(monkeypatch):
 
 
 def test_member_with_totp_enabled_and_verified_mfa_is_accepted(monkeypatch):
+    monkeypatch.setattr(
+        "two_factor_auth.require_valid_enabled_totp_secret",
+        lambda enabled, encrypted_secret: bool(enabled),
+    )
     result, current = run_refresh(
         monkeypatch,
         make_identity("member", totp_enabled=True),
