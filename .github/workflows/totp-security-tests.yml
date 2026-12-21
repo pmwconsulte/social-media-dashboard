@@ -31,7 +31,8 @@ jobs:
       - name: Run TOTP primitive and authentication-flow tests
         env:
           SECRET_KEY: test-only-secret-key
-          TOTP_ENCRYPTION_KEY: ""
+          TOTP_ENCRYPTION_KEY: "jqVaiqRj-455jAUuVkQbOcDWUtdsWS1ilNjmvx7NUGM="
+          TOTP_RECOVERY_HMAC_KEY: "test-only-recovery-hmac-key-at-least-32-bytes"
         run: |
           python -m pytest -q \
             tests/test_two_factor_auth.py \
