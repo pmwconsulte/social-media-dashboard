@@ -149,6 +149,161 @@ jobs:
             > "$RUNNER_TEMP/pmw-restore/organization_preflight.txt"
           echo "Read-only preflight completed."
 
+      - name: Validate MFA migration 006, idempotency and guarded rollback on disposable clone
+        run: |
+          set -euo pipefail
+          baseline_users="$(psql -X -v ON_ERROR_STOP=1 -Atc 'SELECT count(*) FROM public.users')"
+          printf 'users_before_mfa_migration=%s\\n' "$baseline_users" | tee "$RUNNER_TEMP/pmw-restore/mfa_migration_validation.txt"
+
+          # This workflow restores a pre-MFA backup. Refuse to proceed if any
+          # MFA objects already exist, so the rollback cannot remove prior data.
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          BEGIN
+            IF EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema='public' AND table_name='users'
+                AND column_name IN (
+                  'totp_secret_encrypted','totp_pending_secret_encrypted',
+                  'totp_enabled','totp_enabled_at','totp_failed_attempts',
+                  'totp_locked_until'
+                )
+            ) OR to_regclass('public.user_totp_recovery_codes') IS NOT NULL
+              OR to_regclass('public.mfa_login_attempts') IS NOT NULL
+              OR to_regclass('public.mfa_totp_replay_guard') IS NOT NULL THEN
+              RAISE EXCEPTION 'MFA schema already exists; refusing destructive rollback test';
+            END IF;
+          END
+          $;
+          SQL
+
+          psql -X -v ON_ERROR_STOP=1 -f migrations/20261217_006_totp_two_factor_authentication.sql
+          echo "First application of migration 006 succeeded."
+          psql -X -v ON_ERROR_STOP=1 -f migrations/20261217_006_totp_two_factor_authentication.sql
+          echo "Second application of migration 006 succeeded (idempotency)."
+
+          psql -X -v ON_ERROR_STOP=1 <<'SQL' | tee -a "$RUNNER_TEMP/pmw-restore/mfa_migration_validation.txt"
+          DO $
+          DECLARE
+            expected_columns TEXT[] := ARRAY[
+              'totp_secret_encrypted','totp_pending_secret_encrypted',
+              'totp_enabled','totp_enabled_at','totp_failed_attempts',
+              'totp_locked_until'
+            ];
+            actual_columns TEXT[];
+            expected_tables TEXT[] := ARRAY[
+              'user_totp_recovery_codes','mfa_login_attempts','mfa_totp_replay_guard'
+            ];
+            actual_tables TEXT[];
+          BEGIN
+            SELECT array_agg(column_name ORDER BY column_name)
+              INTO actual_columns
+              FROM information_schema.columns
+             WHERE table_schema='public' AND table_name='users'
+               AND column_name = ANY(expected_columns);
+            IF actual_columns IS DISTINCT FROM (SELECT array_agg(x ORDER BY x) FROM unnest(expected_columns) x) THEN
+              RAISE EXCEPTION 'MFA users columns mismatch: %', actual_columns;
+            END IF;
+
+            SELECT array_agg(table_name ORDER BY table_name)
+              INTO actual_tables
+              FROM information_schema.tables
+             WHERE table_schema='public' AND table_name = ANY(expected_tables);
+            IF actual_tables IS DISTINCT FROM (SELECT array_agg(x ORDER BY x) FROM unnest(expected_tables) x) THEN
+              RAISE EXCEPTION 'MFA tables mismatch: %', actual_tables;
+            END IF;
+
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_constraint
+              WHERE conrelid='public.user_totp_recovery_codes'::regclass
+                AND conname='user_totp_recovery_codes_user_hash_unique'
+                AND contype='u'
+            ) OR NOT EXISTS (
+              SELECT 1 FROM pg_constraint
+              WHERE conrelid='public.user_totp_recovery_codes'::regclass
+                AND contype='f' AND confrelid='public.users'::regclass
+                AND confdeltype='c'
+            ) THEN
+              RAISE EXCEPTION 'Recovery-code unique or cascading foreign-key constraint missing';
+            END IF;
+
+            IF to_regclass('public.idx_user_totp_recovery_codes_unused') IS NULL
+              OR to_regclass('public.idx_mfa_login_attempts_locked_until') IS NULL THEN
+              RAISE EXCEPTION 'Expected MFA partial indexes are missing';
+            END IF;
+
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_constraint
+              WHERE conrelid='public.mfa_login_attempts'::regclass AND contype='c'
+            ) OR NOT EXISTS (
+              SELECT 1 FROM pg_constraint
+              WHERE conrelid='public.mfa_totp_replay_guard'::regclass AND contype='c'
+            ) THEN
+              RAISE EXCEPTION 'MFA counter CHECK constraints are missing';
+            END IF;
+          END
+          $;
+          SELECT 'MFA schema, foreign key, uniqueness, CHECK constraints and indexes validated.' AS result;
+          SQL
+
+          # Roll back only if the restored clone contains no MFA state or data.
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          DO $
+          BEGIN
+            IF EXISTS (SELECT 1 FROM public.users
+                       WHERE totp_enabled
+                          OR totp_secret_encrypted IS NOT NULL
+                          OR totp_pending_secret_encrypted IS NOT NULL
+                          OR totp_enabled_at IS NOT NULL
+                          OR totp_failed_attempts <> 0
+                          OR totp_locked_until IS NOT NULL)
+              OR EXISTS (SELECT 1 FROM public.user_totp_recovery_codes)
+              OR EXISTS (SELECT 1 FROM public.mfa_login_attempts)
+              OR EXISTS (SELECT 1 FROM public.mfa_totp_replay_guard) THEN
+              RAISE EXCEPTION 'MFA data exists; refusing rollback';
+            END IF;
+          END
+          $;
+          DROP TABLE public.mfa_totp_replay_guard;
+          DROP TABLE public.mfa_login_attempts;
+          DROP TABLE public.user_totp_recovery_codes;
+          ALTER TABLE public.users
+            DROP COLUMN totp_secret_encrypted,
+            DROP COLUMN totp_pending_secret_encrypted,
+            DROP COLUMN totp_enabled,
+            DROP COLUMN totp_enabled_at,
+            DROP COLUMN totp_failed_attempts,
+            DROP COLUMN totp_locked_until;
+          COMMIT;
+          SQL
+
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          BEGIN
+            IF to_regclass('public.user_totp_recovery_codes') IS NOT NULL
+              OR to_regclass('public.mfa_login_attempts') IS NOT NULL
+              OR to_regclass('public.mfa_totp_replay_guard') IS NOT NULL
+              OR EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema='public' AND table_name='users'
+                  AND column_name IN (
+                    'totp_secret_encrypted','totp_pending_secret_encrypted',
+                    'totp_enabled','totp_enabled_at','totp_failed_attempts',
+                    'totp_locked_until'
+                  )
+              ) THEN
+              RAISE EXCEPTION 'MFA rollback verification failed';
+            END IF;
+          END
+          $;
+          SQL
+
+          after_users="$(psql -X -v ON_ERROR_STOP=1 -Atc 'SELECT count(*) FROM public.users')"
+          test "$baseline_users" = "$after_users"
+          printf 'users_after_mfa_rollback=%s\\nrollback=passed\\n' "$after_users" | tee -a "$RUNNER_TEMP/pmw-restore/mfa_migration_validation.txt"
+          echo "Migration 006 apply, idempotency, structural validation and guarded rollback passed on disposable PostgreSQL."
+
       - name: Upload validation reports only
         if: always()
         uses: actions/upload-artifact@v4
@@ -157,6 +312,7 @@ jobs:
           path: |
             ${{ runner.temp }}/pmw-restore/restore_counts.txt
             ${{ runner.temp }}/pmw-restore/organization_preflight.txt
+            ${{ runner.temp }}/pmw-restore/mfa_migration_validation.txt
           if-no-files-found: ignore
           retention-days: 3
 
