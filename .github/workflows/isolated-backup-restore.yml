@@ -153,12 +153,12 @@ jobs:
         run: |
           set -euo pipefail
           baseline_users="$(psql -X -v ON_ERROR_STOP=1 -Atc 'SELECT count(*) FROM public.users')"
-          printf 'users_before_mfa_migration=%s\\n' "$baseline_users" | tee "$RUNNER_TEMP/pmw-restore/mfa_migration_validation.txt"
+          printf 'users_before_mfa_migration=%s\n' "$baseline_users" | tee "$RUNNER_TEMP/pmw-restore/mfa_migration_validation.txt"
 
           # This workflow restores a pre-MFA backup. Refuse to proceed if any
           # MFA objects already exist, so the rollback cannot remove prior data.
           psql -X -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $mfa$
           BEGIN
             IF EXISTS (
               SELECT 1 FROM information_schema.columns
@@ -174,7 +174,7 @@ jobs:
               RAISE EXCEPTION 'MFA schema already exists; refusing destructive rollback test';
             END IF;
           END
-          $;
+          $mfa$;
           SQL
 
           psql -X -v ON_ERROR_STOP=1 -f migrations/20261217_006_totp_two_factor_authentication.sql
@@ -183,7 +183,7 @@ jobs:
           echo "Second application of migration 006 succeeded (idempotency)."
 
           psql -X -v ON_ERROR_STOP=1 <<'SQL' | tee -a "$RUNNER_TEMP/pmw-restore/mfa_migration_validation.txt"
-          DO $
+          DO $mfa$
           DECLARE
             expected_columns TEXT[] := ARRAY[
               'totp_secret_encrypted','totp_pending_secret_encrypted',
@@ -242,14 +242,14 @@ jobs:
               RAISE EXCEPTION 'MFA counter CHECK constraints are missing';
             END IF;
           END
-          $;
+          $mfa$;
           SELECT 'MFA schema, foreign key, uniqueness, CHECK constraints and indexes validated.' AS result;
           SQL
 
           # Roll back only if the restored clone contains no MFA state or data.
           psql -X -v ON_ERROR_STOP=1 <<'SQL'
           BEGIN;
-          DO $
+          DO $mfa$
           BEGIN
             IF EXISTS (SELECT 1 FROM public.users
                        WHERE totp_enabled
@@ -264,7 +264,7 @@ jobs:
               RAISE EXCEPTION 'MFA data exists; refusing rollback';
             END IF;
           END
-          $;
+          $mfa$;
           DROP TABLE public.mfa_totp_replay_guard;
           DROP TABLE public.mfa_login_attempts;
           DROP TABLE public.user_totp_recovery_codes;
@@ -279,7 +279,7 @@ jobs:
           SQL
 
           psql -X -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $mfa$
           BEGIN
             IF to_regclass('public.user_totp_recovery_codes') IS NOT NULL
               OR to_regclass('public.mfa_login_attempts') IS NOT NULL
@@ -296,12 +296,12 @@ jobs:
               RAISE EXCEPTION 'MFA rollback verification failed';
             END IF;
           END
-          $;
+          $mfa$;
           SQL
 
           after_users="$(psql -X -v ON_ERROR_STOP=1 -Atc 'SELECT count(*) FROM public.users')"
           test "$baseline_users" = "$after_users"
-          printf 'users_after_mfa_rollback=%s\\nrollback=passed\\n' "$after_users" | tee -a "$RUNNER_TEMP/pmw-restore/mfa_migration_validation.txt"
+          printf 'users_after_mfa_rollback=%s\nrollback=passed\n' "$after_users" | tee -a "$RUNNER_TEMP/pmw-restore/mfa_migration_validation.txt"
           echo "Migration 006 apply, idempotency, structural validation and guarded rollback passed on disposable PostgreSQL."
 
       - name: Upload validation reports only
