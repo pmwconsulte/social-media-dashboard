@@ -12,7 +12,7 @@ from qrcode.image.svg import SvgPathImage
 import pyotp
 
 import bcrypt
-from flask import redirect, render_template_string, request, session, url_for
+from flask import current_app, redirect, render_template_string, request, session, url_for
 
 from database import get_connection
 from security_rbac import (
@@ -65,10 +65,35 @@ def register_two_factor_routes(server):
         ):
             return redirect(url_for("login"))
 
+        # The QR setup window is only valid while the environment administrator
+        # identity and password hash still match the credentials that opened it.
+        configured_username = os.getenv("ADMIN_USERNAME", "")
+        configured_password_hash = os.getenv("ADMIN_PASSWORD_HASH", "")
+        expected_fingerprint = credential_fingerprint(
+            configured_password_hash, current_app.secret_key
+        )
+        supplied_fingerprint = pending.get("credential_fingerprint", "")
+        if (
+            os.getenv("ADMIN_TOTP_ENROLLED", "").strip().lower() in {"1", "true", "yes"}
+            or not configured_username
+            or pending.get("username") != configured_username
+            or not expected_fingerprint
+            or not supplied_fingerprint
+            or not secrets.compare_digest(supplied_fingerprint, expected_fingerprint)
+        ):
+            session.clear()
+            return redirect(url_for("login"))
+
         issued_at = pending.setdefault("issued_at", int(time.time()))
         session["mfa_pending"] = pending
         session.modified = True
-        if not isinstance(issued_at, int) or int(time.time()) - issued_at > 600:
+        now = int(time.time())
+        if (
+            not isinstance(issued_at, int)
+            or isinstance(issued_at, bool)
+            or issued_at > now + 30
+            or now - issued_at > 600
+        ):
             session.clear()
             return redirect(url_for("login"))
 
