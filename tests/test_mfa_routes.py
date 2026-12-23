@@ -50,7 +50,7 @@ class FakeConnection:
 
 def make_client(monkeypatch, connection):
     monkeypatch.setenv("SECRET_KEY", "test-secret-key")
-    monkeypatch.setenv("ADMIN_TOTP_SECRET", "JBSWY3DPEHPK3PXP")
+    monkeypatch.setenv("ADMIN_TOTP_SECRET", "JBSWY3DPEHPK3PXP" * 2)
     monkeypatch.setenv("TOTP_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
     monkeypatch.setenv("TOTP_RECOVERY_HMAC_KEY", "test-recovery-hmac-key-at-least-32-bytes")
 
