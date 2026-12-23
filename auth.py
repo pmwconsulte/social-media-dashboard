@@ -37,7 +37,7 @@ from organization_access import get_workspace_membership_role
 from mfa_routes import register_two_factor_routes
 from two_factor_auth import (
     role_requires_mfa, require_valid_enabled_totp_secret,
-    validate_mfa_configuration,
+    validate_mfa_configuration, validate_admin_totp_secret,
 )
 
 
@@ -1771,9 +1771,11 @@ def setup_auth(server: Flask):
                 mfa_required = False
 
                 if user_role == "platform_admin":
-                    admin_totp_secret = os.getenv("ADMIN_TOTP_SECRET", "").strip()
-                    if not admin_totp_secret:
-                        error = "A autenticação de dois factores do administrador não está configurada. Contacte a equipa técnica."
+                    admin_totp_secret = os.getenv("ADMIN_TOTP_SECRET", "")
+                    try:
+                        validate_admin_totp_secret(admin_totp_secret)
+                    except ValueError:
+                        error = "A autenticação de dois factores do administrador não está configurada correctamente. Contacte a equipa técnica."
                         valid = False
                     else:
                         pending["admin"] = True
