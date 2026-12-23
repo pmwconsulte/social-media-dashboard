@@ -92,20 +92,36 @@ def register_two_factor_routes(server):
             session.clear()
             return "A configuração segura do autenticador não está disponível.", 503
 
+        subject_key = totp_replay_subject_key(
+            username=pending.get("username"), admin=True
+        )
+        try:
+            if _mfa_is_locked(subject_key):
+                session.clear()
+                return "Demasiadas tentativas. Aguarde 15 minutos e inicie sessão novamente.", 429
+        except Exception:
+            session.clear()
+            return "Não foi possível validar o estado de segurança. Tente novamente.", 503
+
         error = None
         if request.method == "POST":
             if not valid_csrf_token(session, request.form.get("csrf_token", "")):
                 return "Pedido inválido ou expirado.", 400
-            attempts = int(pending.get("admin_setup_attempts", 0))
-            if attempts >= 5:
-                session.clear()
-                return "Limite de tentativas atingido. Inicie sessão novamente.", 429
             code = request.form.get("code", "").strip()
-            if not verify_totp(admin_secret, code, valid_window=1):
-                pending["admin_setup_attempts"] = attempts + 1
-                session["mfa_pending"] = pending
-                session.modified = True
-                error = "Código inválido. Confirme o código actual na aplicação autenticadora."
+            try:
+                valid = _verify_totp_once(subject_key, admin_secret, code)
+                if valid:
+                    _clear_mfa_failures(subject_key)
+                else:
+                    _record_mfa_failure(subject_key)
+                    if _mfa_is_locked(subject_key):
+                        session.clear()
+                        return "Demasiadas tentativas. Aguarde 15 minutos e inicie sessão novamente.", 429
+            except Exception:
+                session.clear()
+                return "Não foi possível validar o código de segurança. Tente novamente.", 503
+            if not valid:
+                error = "Código inválido ou já utilizado. Confirme o código actual na aplicação autenticadora."
             else:
                 # Confirmation is deliberately separate from authentication/activation.
                 session.clear()
