@@ -480,3 +480,45 @@ def test_admin_setup_valid_code_confirms_enrollment_without_authenticating(monke
         assert current_session.get("authenticated") is not True
         assert "mfa_pending" not in current_session
 
+def test_admin_setup_rejects_changed_environment_credentials(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    with client.session_transaction() as current_session:
+        current_session["mfa_pending"] = {
+            "username": "Admin",
+            "admin": True,
+            "admin_setup": True,
+            "role": "platform_admin",
+            "credential_fingerprint": credential_fingerprint(
+                "old-password-hash", "test-secret-key"
+            ),
+            "issued_at": int(time.time()),
+        }
+
+    response = client.get("/admin/mfa/setup")
+
+    assert response.status_code == 302
+    assert response.headers["Location"].startswith("/login")
+
+
+def test_admin_setup_rejects_already_enrolled_admin(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    monkeypatch.setenv("ADMIN_TOTP_ENROLLED", "true")
+    with client.session_transaction() as current_session:
+        current_session["mfa_pending"] = {
+            "username": "Admin",
+            "admin": True,
+            "admin_setup": True,
+            "role": "platform_admin",
+            "credential_fingerprint": credential_fingerprint(
+                "test-admin-password-hash", "test-secret-key"
+            ),
+            "issued_at": int(time.time()),
+        }
+
+    response = client.get("/admin/mfa/setup")
+
+    assert response.status_code == 302
+    assert response.headers["Location"].startswith("/login")
+
