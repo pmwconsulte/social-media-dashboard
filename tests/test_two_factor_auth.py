@@ -15,6 +15,7 @@ from two_factor_auth import (
     verify_totp,
     totp_replay_subject_key,
     require_valid_enabled_totp_secret,
+    validate_admin_totp_secret,
 )
 
 
@@ -128,6 +129,26 @@ class TotpPrimitiveTests(unittest.TestCase):
         secret = generate_totp_secret()
         encrypted = encrypt_totp_secret(secret)
         self.assertTrue(require_valid_enabled_totp_secret(True, encrypted))
+
+    def test_admin_totp_secret_accepts_strong_base32_secret(self):
+        self.assertTrue(validate_admin_totp_secret("JBSWY3DPEHPK3PXP" * 2))
+
+    def test_admin_totp_secret_rejects_missing_secret(self):
+        for secret in ("", None):
+            with self.assertRaises(ValueError):
+                validate_admin_totp_secret(secret)
+
+    def test_admin_totp_secret_rejects_short_secret(self):
+        with self.assertRaisesRegex(ValueError, "32 e 64"):
+            validate_admin_totp_secret("JBSWY3DPEHPK3PXP")
+
+    def test_admin_totp_secret_rejects_invalid_base32_characters(self):
+        with self.assertRaisesRegex(ValueError, "Base32"):
+            validate_admin_totp_secret("0" * 32)
+
+    def test_admin_totp_secret_rejects_whitespace(self):
+        with self.assertRaises(ValueError):
+            validate_admin_totp_secret(" " + "JBSWY3DPEHPK3PXP" * 2)
 
     def test_role_policy(self):
         for role in ("owner", "admin", "billing_manager"):
