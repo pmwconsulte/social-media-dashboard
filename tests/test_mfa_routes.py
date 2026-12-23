@@ -409,3 +409,63 @@ def test_mfa_reconfiguration_records_invalid_password_attempt(monkeypatch):
     })
     assert response.status_code == 403
     assert any("INSERT INTO mfa_login_attempts" in sql for sql, _ in connection.fake_cursor.calls)
+
+def test_admin_setup_requires_pending_platform_admin_session(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+
+    response = client.get("/admin/mfa/setup")
+
+    assert response.status_code == 302
+    assert response.headers["Location"].startswith("/login")
+
+
+def test_admin_setup_renders_private_qr_without_plaintext_secret(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    with client.session_transaction() as current_session:
+        current_session["mfa_pending"] = {
+            "username": "Admin",
+            "admin": True,
+            "admin_setup": True,
+            "role": "platform_admin",
+            "issued_at": int(time.time()),
+        }
+
+    response = client.get("/admin/mfa/setup")
+
+    assert response.status_code == 200
+    assert b"data:image/svg+xml;base64," in response.data
+    assert b"ADMIN_TOTP_SECRET" not in response.data
+    assert b"JBSWY3DPEHPK3PXP" not in response.data
+    assert response.headers["Cache-Control"].startswith("no-store")
+    assert response.headers["Pragma"] == "no-cache"
+
+
+def test_admin_setup_valid_code_confirms_enrollment_without_authenticating(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    with client.session_transaction() as current_session:
+        current_session["mfa_pending"] = {
+            "username": "Admin",
+            "admin": True,
+            "admin_setup": True,
+            "role": "platform_admin",
+            "issued_at": int(time.time()),
+        }
+        csrf = issue_csrf_token(current_session)
+
+    with patch("mfa_routes._mfa_is_locked", return_value=False), patch(
+        "mfa_routes._verify_totp_once", return_value=True
+    ), patch("mfa_routes._clear_mfa_failures"):
+        response = client.post(
+            "/admin/mfa/setup",
+            data={"csrf_token": csrf, "code": "123456"},
+        )
+
+    assert response.status_code == 200
+    assert b"Aplicacao autenticadora confirmada" in response.data or b"Aplica" in response.data
+    with client.session_transaction() as current_session:
+        assert current_session.get("authenticated") is not True
+        assert "mfa_pending" not in current_session
+
