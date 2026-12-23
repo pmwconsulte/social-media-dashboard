@@ -6,7 +6,7 @@ from cryptography.fernet import Fernet
 
 import auth
 import mfa_routes
-from security_rbac import issue_csrf_token
+from security_rbac import credential_fingerprint, issue_csrf_token
 
 
 class FakeCursor:
@@ -50,6 +50,9 @@ class FakeConnection:
 
 def make_client(monkeypatch, connection):
     monkeypatch.setenv("SECRET_KEY", "test-secret-key")
+    monkeypatch.setenv("ADMIN_USERNAME", "Admin")
+    monkeypatch.setenv("ADMIN_PASSWORD_HASH", "test-admin-password-hash")
+    monkeypatch.setenv("ADMIN_TOTP_ENROLLED", "")
     monkeypatch.setenv("ADMIN_TOTP_SECRET", "JBSWY3DPEHPK3PXP" * 2)
     monkeypatch.setenv("TOTP_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
     monkeypatch.setenv("TOTP_RECOVERY_HMAC_KEY", "test-recovery-hmac-key-at-least-32-bytes")
@@ -83,12 +86,14 @@ def make_client(monkeypatch, connection):
 def prepare_admin_pending(client):
     with client.session_transaction() as current_session:
         current_session["mfa_pending"] = {
-            "username": "platform-admin",
+            "username": "Admin",
             "admin": True,
             "workspace_id": "workspace-1",
             "workspace_slug": "pmw-default",
             "role": "platform_admin",
-            "credential_fingerprint": "test-fingerprint",
+            "credential_fingerprint": credential_fingerprint(
+                "test-admin-password-hash", "test-secret-key"
+            ),
             "issued_at": int(time.time()),
         }
         token = issue_csrf_token(current_session)
@@ -429,6 +434,9 @@ def test_admin_setup_renders_private_qr_without_plaintext_secret(monkeypatch):
             "admin": True,
             "admin_setup": True,
             "role": "platform_admin",
+            "credential_fingerprint": credential_fingerprint(
+                "test-admin-password-hash", "test-secret-key"
+            ),
             "issued_at": int(time.time()),
         }
 
@@ -451,6 +459,9 @@ def test_admin_setup_valid_code_confirms_enrollment_without_authenticating(monke
             "admin": True,
             "admin_setup": True,
             "role": "platform_admin",
+            "credential_fingerprint": credential_fingerprint(
+                "test-admin-password-hash", "test-secret-key"
+            ),
             "issued_at": int(time.time()),
         }
         csrf = issue_csrf_token(current_session)
