@@ -23,6 +23,7 @@ from two_factor_auth import (
     legacy_hash_recovery_code,
     provisioning_uri,
     validate_mfa_configuration,
+    validate_admin_totp_secret,
     verify_totp,
     totp_replay_subject_key,
 )
@@ -93,8 +94,13 @@ def register_two_factor_routes(server):
             code = request.form.get("code", "").strip()
             valid = False
             if pending.get("admin"):
-                admin_secret = os.getenv("ADMIN_TOTP_SECRET", "").strip()
-                valid = bool(admin_secret and _verify_totp_once(subject_key, admin_secret, code))
+                admin_secret = os.getenv("ADMIN_TOTP_SECRET", "")
+                try:
+                    validate_admin_totp_secret(admin_secret)
+                except ValueError:
+                    valid = False
+                else:
+                    valid = _verify_totp_once(subject_key, admin_secret, code)
             elif enrolling:
                 valid = _verify_totp_once(subject_key, secret, code)
             else:
