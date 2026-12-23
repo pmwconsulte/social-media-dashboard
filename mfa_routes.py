@@ -3,6 +3,11 @@ import os
 import secrets
 import hashlib
 import time
+import base64
+import io
+
+import qrcode
+from qrcode.image.svg import SvgPathImage
 
 import pyotp
 
@@ -48,11 +53,115 @@ code{overflow-wrap:anywhere;color:#7dd3fc}.error{color:#fecaca}
 
 
 def register_two_factor_routes(server):
+    @server.route("/admin/mfa/setup", methods=["GET", "POST"])
+    def admin_totp_setup():
+        pending = session.get("mfa_pending")
+        if (
+            not isinstance(pending, dict)
+            or not pending.get("admin")
+            or pending.get("role") != "platform_admin"
+            or not pending.get("admin_setup")
+            or not pending.get("username")
+        ):
+            return redirect(url_for("login"))
+
+        issued_at = pending.setdefault("issued_at", int(time.time()))
+        session["mfa_pending"] = pending
+        session.modified = True
+        if not isinstance(issued_at, int) or int(time.time()) - issued_at > 600:
+            session.clear()
+            return redirect(url_for("login"))
+
+        try:
+            admin_secret = os.getenv("ADMIN_TOTP_SECRET", "")
+            validate_admin_totp_secret(admin_secret)
+            uri = provisioning_uri(admin_secret, pending["username"])
+            qr = qrcode.QRCode(
+                version=None,
+                error_correction=qrcode.constants.ERROR_CORRECT_M,
+                box_size=6,
+                border=4,
+            )
+            qr.add_data(uri)
+            qr.make(fit=True)
+            image = qr.make_image(image_factory=SvgPathImage)
+            buffer = io.BytesIO()
+            image.save(buffer)
+            qr_svg = base64.b64encode(buffer.getvalue()).decode("ascii")
+        except (ValueError, RuntimeError, TypeError):
+            session.clear()
+            return "A configuração segura do autenticador não está disponível.", 503
+
+        error = None
+        if request.method == "POST":
+            if not valid_csrf_token(session, request.form.get("csrf_token", "")):
+                return "Pedido inválido ou expirado.", 400
+            attempts = int(pending.get("admin_setup_attempts", 0))
+            if attempts >= 5:
+                session.clear()
+                return "Limite de tentativas atingido. Inicie sessão novamente.", 429
+            code = request.form.get("code", "").strip()
+            if not verify_totp(admin_secret, code, valid_window=1):
+                pending["admin_setup_attempts"] = attempts + 1
+                session["mfa_pending"] = pending
+                session.modified = True
+                error = "Código inválido. Confirme o código actual na aplicação autenticadora."
+            else:
+                # Confirmation is deliberately separate from authentication/activation.
+                session.clear()
+                response = server.make_response(render_template_string(
+                    """<!doctype html><html lang="pt"><meta charset="utf-8">
+                    <meta name="viewport" content="width=device-width,initial-scale=1">
+                    <title>Registo confirmado | PMW</title>
+                    <main style="font-family:Arial;max-width:520px;margin:48px auto;padding:24px">
+                    <h1>Aplicação autenticadora confirmada</h1>
+                    <p>O código TOTP foi validado. O MFA ainda não foi activado em produção.
+                    Aguarde a activação técnica controlada antes de iniciar uma nova sessão.</p>
+                    </main></html>"""
+                ))
+                response.headers["Cache-Control"] = "no-store, max-age=0"
+                response.headers["Pragma"] = "no-cache"
+                return response
+
+        response = server.make_response(render_template_string(
+            """<!doctype html><html lang="pt"><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>Configurar autenticador | PMW</title>
+            <style>
+            body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07111f;color:#f4f8ff;font:15px Arial}
+            main{width:min(92%,460px);padding:28px;border:1px solid #263b54;border-radius:16px;background:#101d30;text-align:center}
+            img{width:220px;height:220px;background:#fff;padding:10px;border-radius:8px}
+            input{box-sizing:border-box;width:100%;padding:13px;margin-top:10px;border-radius:8px;font-size:20px;letter-spacing:4px;text-align:center}
+            button{width:100%;padding:13px;margin-top:16px;border:0;border-radius:8px;background:#38bdf8;font-weight:bold}
+            .error{color:#fecaca}
+            </style><main><h1>Configurar autenticação de dois factores</h1>
+            <p>Abra a aplicação autenticadora e leia este QR Code.</p>
+            <img alt="QR Code de configuração TOTP" src="data:image/svg+xml;base64,{{ qr_svg }}">
+            <p>Depois introduza o código de seis dígitos apresentado pela aplicação.</p>
+            <form method="post" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label for="code">Código de verificação</label>
+            <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code"
+                   pattern="[0-9]{6}" maxlength="6" minlength="6" required autofocus>
+            <button type="submit">Confirmar registo</button></form>
+            {% if error %}<p class="error">{{ error }}</p>{% endif %}
+            </main></html>""",
+            qr_svg=qr_svg,
+            csrf_token=issue_csrf_token(session),
+            error=error,
+        ))
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
     @server.route("/login/totp", methods=["GET", "POST"])
     def login_totp():
         pending = session.get("mfa_pending")
         if not isinstance(pending, dict) or not pending.get("username"):
             return redirect(url_for("login"))
+        if pending.get("admin_setup") and os.getenv("ADMIN_TOTP_ENROLLED", "").strip().lower() not in {"1", "true", "yes"}:
+            return redirect(url_for("admin_totp_setup"))
 
         error = None
         recovery_codes = None
