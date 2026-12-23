@@ -16,3 +16,4 @@ PyJWT
 
 cryptography
 pyotp
+qrcode
