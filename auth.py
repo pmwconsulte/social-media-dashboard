@@ -1779,6 +1779,10 @@ def setup_auth(server: Flask):
                         valid = False
                     else:
                         pending["admin"] = True
+                        pending["admin_setup"] = (
+                            os.getenv("ADMIN_TOTP_ENROLLED", "").strip().lower()
+                            not in {"1", "true", "yes"}
+                        )
                         mfa_required = True
                 elif user_id:
                     try:
