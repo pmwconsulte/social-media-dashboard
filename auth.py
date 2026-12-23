@@ -1500,6 +1500,7 @@ def setup_auth(server: Flask):
         # additional browser resources, so do not impose this policy globally.
         auth_paths = {
             "/login",
+            "/admin/mfa/setup",
             "/signup",
             "/account",
             "/account/password",
