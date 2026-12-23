@@ -3,6 +3,7 @@
 TOTP secrets are encrypted at rest. New recovery codes use keyed HMAC-SHA-256
 with a dedicated secret independent from the TOTP encryption key.
 """
+import base64
 import hashlib
 import hmac
 import os
@@ -44,6 +45,23 @@ def _cipher():
         return Fernet(key.encode("ascii"))
     except (ValueError, TypeError, UnicodeEncodeError) as exc:
         raise RuntimeError("TOTP_ENCRYPTION_KEY inválida; use uma chave Fernet.") from exc
+
+
+def validate_admin_totp_secret(secret):
+    """Validate a high-entropy Base32 secret for the environment administrator."""
+    if not isinstance(secret, str) or secret != secret.strip():
+        raise ValueError("ADMIN_TOTP_SECRET não está configurada correctamente.")
+    if len(secret) < 32 or len(secret) > 64 or len(secret) % 8 != 0:
+        raise ValueError("ADMIN_TOTP_SECRET deve conter entre 32 e 64 caracteres Base32.")
+    if any(character not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567" for character in secret):
+        raise ValueError("ADMIN_TOTP_SECRET deve usar apenas caracteres Base32 maiúsculos.")
+    try:
+        decoded = base64.b32decode(secret, casefold=False)
+    except (ValueError, base64.binascii.Error) as exc:
+        raise ValueError("ADMIN_TOTP_SECRET não é um segredo Base32 válido.") from exc
+    if len(decoded) < 20:
+        raise ValueError("ADMIN_TOTP_SECRET deve fornecer pelo menos 160 bits de entropia.")
+    return True
 
 
 def validate_mfa_configuration():
