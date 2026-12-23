@@ -108,6 +108,25 @@ def test_platform_admin_gets_no_authenticated_session_before_totp(monkeypatch):
         assert current_session.get("mfa_pending", {}).get("admin") is True
 
 
+def test_platform_admin_invalid_secret_never_verifies_or_authenticates(monkeypatch):
+    connection = FakeConnection()
+    client = make_client(monkeypatch, connection)
+    csrf_token = prepare_admin_pending(client)
+    monkeypatch.setenv("ADMIN_TOTP_SECRET", "not-a-valid-base32-secret")
+
+    with patch("mfa_routes._verify_totp_once") as verify:
+        response = client.post(
+            "/login/totp",
+            data={"csrf_token": csrf_token, "code": "123456"},
+        )
+
+    assert response.status_code == 200
+    verify.assert_not_called()
+    with client.session_transaction() as current_session:
+        assert current_session.get("authenticated") is not True
+        assert current_session.get("mfa_pending", {}).get("admin") is True
+
+
 def test_platform_admin_valid_totp_completes_login(monkeypatch):
     connection = FakeConnection()
     client = make_client(monkeypatch, connection)
