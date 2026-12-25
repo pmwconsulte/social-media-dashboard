@@ -24,6 +24,7 @@ from billing import PLANS, evaluate_workspace_access
 from database import get_connection
 from organization_access import ensure_system_organization_roles
 from facebook_posts import register_facebook_posts_route
+from facebook_publish import register_facebook_publish_route
 from security_rbac import normalize_role, require_permission, issue_csrf_token, valid_csrf_token, has_permission, refresh_session_identity, credential_fingerprint
 from social_identity import (
     upsert_social_account,
@@ -1348,6 +1349,7 @@ ACCOUNT_PAGE = """<!doctype html><html lang="pt"><head><meta charset="utf-8"><me
 def setup_auth(server: Flask):
     """Configure secure session authentication for the Dash server."""
     register_facebook_posts_route(server, get_connection, _token_cipher)
+    register_facebook_publish_route(server, get_connection, _token_cipher)
     register_organization_management_routes(server, get_connection)
     secret_key = os.getenv("SECRET_KEY")
     if not secret_key:
