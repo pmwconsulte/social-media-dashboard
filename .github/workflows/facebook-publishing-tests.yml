@@ -1,0 +1,29 @@
+name: Facebook publishing tests
+
+on:
+  push:
+    branches:
+      - feature/facebook-page-post-publishing
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  facebook-publishing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest Flask requests cryptography
+      - name: Run Facebook publishing tests
+        run: python -m pytest -q test_facebook_publish.py
