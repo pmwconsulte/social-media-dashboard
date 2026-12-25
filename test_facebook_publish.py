@@ -5,6 +5,7 @@ from cryptography.fernet import Fernet
 from flask import Flask
 
 import facebook_publish
+import security_rbac
 from security_rbac import credential_fingerprint
 
 
@@ -121,6 +122,23 @@ def test_publish_page_is_reachable_and_identifies_workspace_page(publish_client)
     assert "PMW" in page
 
 
+def test_user_without_publishing_create_is_forbidden(publish_client, monkeypatch):
+    client, _ = publish_client
+    login(client)
+    monkeypatch.setattr(
+        security_rbac,
+        "refresh_session_identity",
+        lambda current_session: (current_session.update({"role": "viewer"}) is None),
+    )
+    calls = []
+    monkeypatch.setattr(facebook_publish.requests, "post", lambda *a, **k: calls.append(a))
+    response = client.post("/facebook/publish", data={
+        "csrf_token": "not-needed-before-authorization", "page": "page-own", "message": "Test"
+    })
+    assert response.status_code == 403
+    assert not calls
+
+
 def test_text_publication_uses_selected_workspace_page_and_bearer_token(publish_client, monkeypatch):
     client, connection = publish_client
     login(client)
@@ -185,6 +203,57 @@ def test_image_signature_must_match_declared_mime(publish_client, monkeypatch, m
         "image": (BytesIO(body), "image.bin", mime)
     }, content_type="multipart/form-data")
     assert response.status_code == 400
+    assert not calls
+
+
+def test_valid_image_publication_uses_photos_endpoint(publish_client, monkeypatch):
+    from io import BytesIO
+
+    client, _ = publish_client
+    login(client)
+    token = csrf(client)
+    calls = {}
+
+    def fake_post(url, **kwargs):
+        calls.update(url=url, **kwargs)
+        return meta_response({"id": "123456_987"})
+
+    monkeypatch.setattr(facebook_publish.requests, "post", fake_post)
+    png = b"\\x89PNG\\r\\n\\x1a\\n" + b"valid-test-image-data"
+    response = client.post("/facebook/publish", data={
+        "csrf_token": token,
+        "page": "page-own",
+        "message": "Imagem de teste",
+        "image": (BytesIO(png), "test.png", "image/png"),
+    }, content_type="multipart/form-data")
+
+    assert response.status_code == 303
+    assert calls["url"].endswith("/123456/photos")
+    assert calls["headers"]["Authorization"] == "Bearer page-token"
+    assert calls["data"] == {"caption": "Imagem de teste"}
+    assert calls["files"]["source"][0] == "test.png"
+    assert calls["files"]["source"][2] == "image/png"
+    assert calls["files"]["source"][1] == png
+
+
+def test_image_over_10mb_is_rejected(publish_client, monkeypatch):
+    from io import BytesIO
+
+    client, _ = publish_client
+    login(client)
+    token = csrf(client)
+    calls = []
+    monkeypatch.setattr(facebook_publish.requests, "post", lambda *a, **k: calls.append(a))
+    png = b"\\x89PNG\\r\\n\\x1a\\n" + (b"x" * (facebook_publish.MAX_IMAGE_BYTES))
+    response = client.post("/facebook/publish", data={
+        "csrf_token": token,
+        "page": "page-own",
+        "message": "Imagem grande",
+        "image": (BytesIO(png), "large.png", "image/png"),
+    }, content_type="multipart/form-data")
+
+    assert response.status_code == 400
+    assert "10 MB" in response.get_data(as_text=True)
     assert not calls
 
 
