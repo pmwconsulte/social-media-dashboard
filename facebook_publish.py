@@ -6,6 +6,11 @@ from flask import redirect, request, session, url_for
 from security_rbac import issue_csrf_token, require_permission, valid_csrf_token
 
 
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
+# Allow multipart boundaries, the maximum caption, and ordinary form headers.
+MAX_UPLOAD_REQUEST_BYTES = MAX_IMAGE_BYTES + 256 * 1024
+
+
 def register_facebook_publish_route(server, get_connection, token_cipher):
     @server.get("/facebook/publish")
     @require_permission("publishing.read")
@@ -52,7 +57,7 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
             form = (
                 '<form method="post" action="/facebook/publish" enctype="multipart/form-data">'
                 '<input type="hidden" name="csrf_token" value="' + html.escape(csrf, quote=True) + '">'
-                '<input type="hidden" name="page" value="' + str(selected[0]).replace('"', '&quot;') + '">'
+                '<input type="hidden" name="page" value="' + html.escape(str(selected[0]), quote=True) + '">'
                 '<label for="message">Texto da publicação</label>'
                 '<textarea id="message" name="message" maxlength="63206" rows="5"></textarea>'
                 '<label for="image">Imagem opcional (JPEG, PNG ou GIF; máximo 10 MB)</label>'
@@ -80,6 +85,11 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
     @server.post("/facebook/publish")
     @require_permission("publishing.create")
     def facebook_publish_submit():
+        # Reject oversized multipart bodies before Flask parses form fields/files.
+        content_length = request.content_length
+        if content_length is not None and content_length > MAX_UPLOAD_REQUEST_BYTES:
+            return "O pedido excede o limite permitido para publicação de imagem.", 413
+
         if not valid_csrf_token(session, request.form.get("csrf_token", "")):
             return "Pedido inválido ou expirado. Actualize a página.", 400
 
@@ -105,8 +115,8 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
             }
             if image_mime not in allowed_signatures:
                 return "Formato não suportado. Utilize JPEG, PNG ou GIF.", 400
-            image_bytes = upload.read(10 * 1024 * 1024 + 1)
-            if not image_bytes or len(image_bytes) > 10 * 1024 * 1024:
+            image_bytes = upload.read(MAX_IMAGE_BYTES + 1)
+            if not image_bytes or len(image_bytes) > MAX_IMAGE_BYTES:
                 return "A imagem deve ter conteúdo e não pode exceder 10 MB.", 400
             if not allowed_signatures[image_mime](image_bytes):
                 return "O conteúdo da imagem não corresponde ao formato declarado.", 400
