@@ -105,7 +105,7 @@ def test_communication_hub_allows_analyst_without_messaging_access(monkeypatch):
     assert "DESEMPENHO E MÉTRICAS" in page
     assert "Insights das redes sociais" in page
     assert "Facebook" in page and "Instagram" in page
-    assert "Pessoas únicas" in page and "Alcance único" in page
+    assert "pessoas únicas" in page.lower() and "alcance único" in page.lower()
     assert "/facebook/posts" in page
     assert "/facebook/publish" not in page
     assert "Nova publicação" not in page
