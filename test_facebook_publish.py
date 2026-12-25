@@ -26,6 +26,9 @@ class PageCursor:
             return self.page
         return None
 
+    def fetchall(self):
+        return [self.page]
+
 
 class PageConnection:
     def __init__(self, page):
