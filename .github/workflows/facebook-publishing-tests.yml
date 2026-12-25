@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/facebook-page-post-publishing
+      - feature/communication-hub-facebook-publishing
   workflow_dispatch:
 
 permissions:
@@ -25,5 +26,5 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install pytest Flask requests cryptography psycopg2-binary
-      - name: Run Facebook publishing tests
-        run: python -m pytest -q test_facebook_publish.py
+      - name: Run Facebook publishing and communication hub tests
+        run: python -m pytest -q test_facebook_publish.py tests/test_communication_hub.py
