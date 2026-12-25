@@ -1,4 +1,5 @@
 """Workspace-scoped Facebook Page publishing through the Meta Graph API."""
+import html
 import os
 import requests
 from flask import redirect, request, session, url_for
@@ -36,21 +37,21 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
         selected_id = request.args.get("page", "")
         selected = next((p for p in pages if str(p[0]) == selected_id), pages[0] if pages else None)
         options = "".join(
-            '<option value="' + str(p[0]).replace('"', '&quot;') + '"' +
+            '<option value="' + html.escape(str(p[0]), quote=True) + '"' +
             (' selected' if selected and str(p[0]) == str(selected[0]) else '') + '>' +
-            (str(p[2] or p[1]).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')) +
+            html.escape(str(p[2] or p[1])) +
             '</option>' for p in pages
         )
         notice = ""
         if request.args.get("published") == "1":
-            post_id = str(request.args.get("post_id", "")).replace("<", "").replace(">", "")
+            post_id = html.escape(str(request.args.get("post_id", "")))
             notice = '<p class="notice" role="status">A Meta confirmou a publicação. ID: ' + post_id + '. Confirme também a publicação na Página Facebook.</p>'
         csrf = issue_csrf_token(session)
         form = ""
         if selected:
             form = (
                 '<form method="post" action="/facebook/publish" enctype="multipart/form-data">'
-                '<input type="hidden" name="csrf_token" value="' + csrf + '">'
+                '<input type="hidden" name="csrf_token" value="' + html.escape(csrf, quote=True) + '">'
                 '<input type="hidden" name="page" value="' + str(selected[0]).replace('"', '&quot;') + '">'
                 '<label for="message">Texto da publicação</label>'
                 '<textarea id="message" name="message" maxlength="63206" rows="5"></textarea>'
@@ -97,11 +98,18 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
         image_name = "upload"
         if upload and upload.filename:
             image_mime = (upload.mimetype or "").lower()
-            if image_mime not in {"image/jpeg", "image/png", "image/gif"}:
+            allowed_signatures = {
+                "image/jpeg": lambda data: data.startswith(b"\xff\xd8\xff"),
+                "image/png": lambda data: data.startswith(b"\x89PNG\r\n\x1a\n"),
+                "image/gif": lambda data: data.startswith((b"GIF87a", b"GIF89a")),
+            }
+            if image_mime not in allowed_signatures:
                 return "Formato não suportado. Utilize JPEG, PNG ou GIF.", 400
             image_bytes = upload.read(10 * 1024 * 1024 + 1)
             if not image_bytes or len(image_bytes) > 10 * 1024 * 1024:
                 return "A imagem deve ter conteúdo e não pode exceder 10 MB.", 400
+            if not allowed_signatures[image_mime](image_bytes):
+                return "O conteúdo da imagem não corresponde ao formato declarado.", 400
             image_name = os.path.basename(upload.filename.replace("\\", "/"))[:120] or "upload"
 
         conn = None
