@@ -219,7 +219,7 @@ def test_valid_image_publication_uses_photos_endpoint(publish_client, monkeypatc
         return meta_response({"id": "123456_987"})
 
     monkeypatch.setattr(facebook_publish.requests, "post", fake_post)
-    png = b"\\x89PNG\\r\\n\\x1a\\n" + b"valid-test-image-data"
+    png = b"\x89PNG\r\n\x1a\n" + b"valid-test-image-data"
     response = client.post("/facebook/publish", data={
         "csrf_token": token,
         "page": "page-own",
@@ -244,7 +244,7 @@ def test_image_over_10mb_is_rejected(publish_client, monkeypatch):
     token = csrf(client)
     calls = []
     monkeypatch.setattr(facebook_publish.requests, "post", lambda *a, **k: calls.append(a))
-    png = b"\\x89PNG\\r\\n\\x1a\\n" + (b"x" * (facebook_publish.MAX_IMAGE_BYTES))
+    png = b"\x89PNG\r\n\x1a\n" + (b"x" * (facebook_publish.MAX_IMAGE_BYTES))
     response = client.post("/facebook/publish", data={
         "csrf_token": token,
         "page": "page-own",
