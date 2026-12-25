@@ -5,6 +5,7 @@ on:
     branches:
       - feature/facebook-page-post-publishing
       - feature/communication-hub-facebook-publishing
+      - feature/communication-hub-section-order
   workflow_dispatch:
 
 permissions:

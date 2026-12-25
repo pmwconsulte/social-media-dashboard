@@ -52,6 +52,7 @@ def test_communication_hub_shows_existing_channels(monkeypatch):
     assert "/facebook/posts" in page
     assert "/facebook/publish" in page
     assert "Nova publicação" in page
+    assert page.index("<section class='publishing'>") < page.index("<section class='metrics-section'>")
 
 
 def test_communication_hub_escapes_workspace_label(monkeypatch):

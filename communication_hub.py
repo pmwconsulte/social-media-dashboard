@@ -337,7 +337,7 @@ h2{font-size:18px;margin:0 0 5px}
 <span class="workspace">Workspace: """ + workspace + """</span></div>
 <a class="back" href="/">← Voltar ao Dashboard</a></header>
 """ + cards + """
-""" + metrics_section + publishing_section + """
+""" + publishing_section + metrics_section + """
 <p class="footer">A disponibilidade e a ligação de cada canal são confirmadas na respectiva caixa de entrada. Esta área centraliza a navegação; não mistura conversas nem credenciais entre plataformas.</p>
 </main></body></html>"""
         return Response(page, status=200, mimetype="text/html")
