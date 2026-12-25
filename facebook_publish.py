@@ -1,0 +1,167 @@
+"""Workspace-scoped Facebook Page publishing through the Meta Graph API."""
+import os
+import requests
+from flask import redirect, request, session, url_for
+from security_rbac import issue_csrf_token, require_permission, valid_csrf_token
+
+
+def register_facebook_publish_route(server, get_connection, token_cipher):
+    @server.get("/facebook/publish")
+    @require_permission("publishing.read")
+    def facebook_publish_page():
+        if not session.get("authenticated"):
+            return redirect(url_for("login"))
+        conn = None
+        try:
+            conn = get_connection()
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT sa.id, sa.username, sa.display_name
+                       FROM social_accounts sa
+                       JOIN workspaces w ON w.id=sa.workspace_id
+                       WHERE w.slug=%s AND sa.platform='Facebook'
+                         AND COALESCE(sa.is_active, TRUE)=TRUE
+                         AND LOWER(COALESCE(sa.connection_status,''))='connected'
+                       ORDER BY sa.display_name""",
+                    (session.get("workspace_slug"),),
+                )
+                pages = cur.fetchall()
+        except Exception as exc:
+            print(f"[FACEBOOK PUBLISH] pages_load_error={type(exc).__name__}")
+            return "Não foi possível carregar as Páginas ligadas.", 500
+        finally:
+            if conn:
+                conn.close()
+
+        selected_id = request.args.get("page", "")
+        selected = next((p for p in pages if str(p[0]) == selected_id), pages[0] if pages else None)
+        options = "".join(
+            '<option value="' + str(p[0]).replace('"', '&quot;') + '"' +
+            (' selected' if selected and str(p[0]) == str(selected[0]) else '') + '>' +
+            (str(p[2] or p[1]).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')) +
+            '</option>' for p in pages
+        )
+        notice = ""
+        if request.args.get("published") == "1":
+            post_id = str(request.args.get("post_id", "")).replace("<", "").replace(">", "")
+            notice = '<p class="notice" role="status">A Meta confirmou a publicação. ID: ' + post_id + '. Confirme também a publicação na Página Facebook.</p>'
+        csrf = issue_csrf_token(session)
+        form = ""
+        if selected:
+            form = (
+                '<form method="post" action="/facebook/publish" enctype="multipart/form-data">'
+                '<input type="hidden" name="csrf_token" value="' + csrf + '">'
+                '<input type="hidden" name="page" value="' + str(selected[0]).replace('"', '&quot;') + '">'
+                '<label for="message">Texto da publicação</label>'
+                '<textarea id="message" name="message" maxlength="63206" rows="5"></textarea>'
+                '<label for="image">Imagem opcional (JPEG, PNG ou GIF; máximo 10 MB)</label>'
+                '<input id="image" name="image" type="file" accept="image/jpeg,image/png,image/gif">'
+                '<button type="submit">Publicar na Página</button></form>'
+                '<p>Em caso de timeout, confirme primeiro a Página antes de tentar novamente.</p>'
+            )
+        return (
+            '<!doctype html><html lang="pt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<title>Publicar no Facebook | PMW</title><style>'
+            'body{font-family:Arial;background:#020617;color:#f8fafc;padding:24px}main{max-width:850px;margin:auto}'
+            'section{background:#111827;border:1px solid #334155;border-radius:12px;padding:20px}'
+            'label{display:block;margin:14px 0 6px}textarea{width:100%;box-sizing:border-box;min-height:130px}'
+            'textarea,input,select,button{padding:11px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff}'
+            'button{display:block;margin-top:16px;background:#0284c7;border:0;font-weight:bold;cursor:pointer}'
+            '.notice{padding:12px;background:#064e3b;border-radius:8px;color:#d1fae5}a{color:#7dd3fc}'
+            '</style><main><p><a href="/facebook/posts">Voltar às publicações</a></p><h1>Publicar no Facebook</h1>'
+            '<p>Seleccione uma Página ligada a este workspace. A publicação será enviada à API oficial da Meta.</p>'
+            '<section><form method="get"><label for="page-select">Página</label><select id="page-select" name="page">' +
+            options + '</select><button type="submit">Seleccionar Página</button></form>' +
+            notice + form + ('<p>Não existem Páginas Facebook ligadas neste workspace.</p>' if not pages else '') +
+            '</section></main></html>'
+        )
+
+    @server.post("/facebook/publish")
+    @require_permission("publishing.create")
+    def facebook_publish_submit():
+        if not valid_csrf_token(session, request.form.get("csrf_token", "")):
+            return "Pedido inválido ou expirado. Actualize a página.", 400
+
+        page_row_id = (request.form.get("page") or "").strip()
+        message = (request.form.get("message") or "").strip()
+        upload = request.files.get("image")
+        if not page_row_id:
+            return "Seleccione uma Página Facebook.", 400
+        if not message and (not upload or not upload.filename):
+            return "Escreva uma mensagem ou seleccione uma imagem.", 400
+        if len(message) > 63206:
+            return "A mensagem excede o limite permitido pelo Facebook.", 400
+
+        image_bytes = None
+        image_mime = ""
+        image_name = "upload"
+        if upload and upload.filename:
+            image_mime = (upload.mimetype or "").lower()
+            if image_mime not in {"image/jpeg", "image/png", "image/gif"}:
+                return "Formato não suportado. Utilize JPEG, PNG ou GIF.", 400
+            image_bytes = upload.read(10 * 1024 * 1024 + 1)
+            if not image_bytes or len(image_bytes) > 10 * 1024 * 1024:
+                return "A imagem deve ter conteúdo e não pode exceder 10 MB.", 400
+            image_name = os.path.basename(upload.filename.replace("\\", "/"))[:120] or "upload"
+
+        conn = None
+        try:
+            conn = get_connection()
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT sa.id, sa.username, sa.access_token
+                       FROM social_accounts sa
+                       JOIN workspaces w ON w.id=sa.workspace_id
+                       WHERE sa.id=%s AND w.slug=%s AND sa.platform='Facebook'
+                         AND COALESCE(sa.is_active, TRUE)=TRUE
+                         AND LOWER(COALESCE(sa.connection_status,''))='connected'
+                       LIMIT 1""",
+                    (page_row_id, session.get("workspace_slug")),
+                )
+                page = cur.fetchone()
+            if not page:
+                return "A Página não pertence a este workspace ou não está ligada.", 404
+
+            token = token_cipher().decrypt(page[2].encode("utf-8")).decode("utf-8")
+            version = os.getenv("FACEBOOK_GRAPH_API_VERSION", "v25.0").strip()
+            endpoint = f"https://graph.facebook.com/{version}/{page[1]}/" + ("photos" if image_bytes else "feed")
+            headers = {"Authorization": f"Bearer {token}"}
+            try:
+                if image_bytes:
+                    response = requests.post(
+                        endpoint, headers=headers,
+                        data={"caption": message} if message else {},
+                        files={"source": (image_name, image_bytes, image_mime)},
+                        timeout=45,
+                    )
+                else:
+                    response = requests.post(
+                        endpoint, headers=headers, data={"message": message}, timeout=30
+                    )
+                try:
+                    payload = response.json()
+                except ValueError:
+                    payload = {}
+            except requests.Timeout:
+                print(f"[FACEBOOK PUBLISH] timeout page_row={page_row_id}; result_requires_manual_check=true")
+                return "A Meta não confirmou a resposta. Verifique a Página antes de repetir para evitar duplicações.", 504
+            except requests.RequestException as exc:
+                print(f"[FACEBOOK PUBLISH] network_error={type(exc).__name__} page_row={page_row_id}")
+                return "Não foi possível confirmar o resultado. Verifique a Página antes de repetir.", 502
+
+            if not response.ok or not isinstance(payload, dict) or not (payload.get("id") or payload.get("post_id")):
+                error = payload.get("error", {}) if isinstance(payload, dict) else {}
+                print(f"[FACEBOOK PUBLISH] rejected http={response.status_code} code={error.get('code')} subcode={error.get('error_subcode')} page_row={page_row_id}")
+                return "A Meta não confirmou a publicação. Verifique as permissões e confirme que não foi criada antes de tentar novamente.", 502
+
+            post_id = str(payload.get("post_id") or payload.get("id"))
+            print(f"[FACEBOOK PUBLISH] success=true page_row={page_row_id} post_id={post_id}")
+            return redirect(url_for("facebook_publish_page", page=page_row_id, published="1", post_id=post_id), code=303)
+        except Exception as exc:
+            print(f"[FACEBOOK PUBLISH] error={type(exc).__name__} page_row={page_row_id}")
+            return "Não foi possível concluir a publicação. Verifique a ligação da Página.", 500
+        finally:
+            if conn:
+                conn.close()
+
+    return facebook_publish_page
