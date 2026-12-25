@@ -50,7 +50,8 @@ def test_communication_hub_shows_existing_channels(monkeypatch):
     assert "/whatsapp/analytics" in page
     assert "Publicações do Facebook" in page
     assert "/facebook/posts" in page
-    assert "apenas de consulta" in page
+    assert "/facebook/publish" in page
+    assert "Nova publicação" in page
 
 
 def test_communication_hub_escapes_workspace_label(monkeypatch):
@@ -106,6 +107,8 @@ def test_communication_hub_allows_analyst_without_messaging_access(monkeypatch):
     assert "Facebook" in page and "Instagram" in page
     assert "Pessoas únicas" in page and "Alcance único" in page
     assert "/facebook/posts" in page
+    assert "/facebook/publish" not in page
+    assert "Nova publicação" not in page
     assert "/whatsapp/inbox" not in page
     assert "/facebook/messenger/inbox" not in page
     assert "/instagram/inbox" not in page
@@ -183,3 +186,19 @@ def test_communication_hub_hides_social_metrics_without_analytics_permission(mon
     assert response.status_code == 200
     assert "DESEMPENHO E MÉTRICAS" not in page
     assert "Insights das redes sociais" not in page
+
+
+def test_communication_hub_shows_publish_action_only_with_create_permission(monkeypatch):
+    client = _client(monkeypatch)
+    with client.session_transaction() as current_session:
+        current_session["authenticated"] = True
+        current_session["role"] = "editor"
+        current_session["workspace_slug"] = "pmw-consultoria"
+
+    response = client.get("/comunicacao")
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "/facebook/posts" in page
+    assert "/facebook/publish" in page
+    assert "Nova publicação" in page
