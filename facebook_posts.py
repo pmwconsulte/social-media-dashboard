@@ -197,7 +197,9 @@ def register_facebook_posts_route(server, get_connection, token_cipher):
         </style></head><body><main><p><a href="/comunicacao">← Voltar ao Centro de Comunicação</a></p>
         <h1>Publicações do Facebook</h1>
         <p class="muted">Publicações devolvidas pela API oficial. Apenas os campos confirmados pela Meta são apresentados.</p>
-        <p><a class="btn" href="/facebook/publish?page=" + html.escape(str(selected[0]), quote=True) + ">Nova publicação</a></p>
+""" + (
+            '<p><a class="btn" href="/facebook/publish?page=' + html.escape(str(selected[0]), quote=True) + '">Nova publicação</a></p>' if selected else ''
+        ) + """
         <form method="get"><label for="page">Página: </label>
         <select id="page" name="page">""" + options + """</select>
         <button type="submit">Consultar</button></form>""" + body + """</main></body></html>"""
