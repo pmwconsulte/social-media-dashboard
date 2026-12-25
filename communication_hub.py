@@ -258,13 +258,20 @@ def register_communication_hub(server):
 
         publishing_section = ""
         if has_permission(session.get("role"), "publishing.read"):
+            publishing_actions = (
+                "<a href='/facebook/posts'>Consultar publicações <span aria-hidden='true'>→</span></a>"
+            )
+            if has_permission(session.get("role"), "publishing.create"):
+                publishing_actions += (
+                    "<a href='/facebook/publish'>Nova publicação <span aria-hidden='true'>→</span></a>"
+                )
             publishing_section = (
                 "<section class='publishing'>"
                 "<div><p class='section-label'>PUBLICAÇÃO E GESTÃO DE CONTEÚDOS</p>"
                 "<h2>Publicações do Facebook</h2>"
-                "<p>Consulte as publicações já partilhadas nas Páginas Facebook "
-                "ligadas a este workspace. Esta área é apenas de consulta.</p></div>"
-                "<a href='/facebook/posts'>Consultar publicações <span aria-hidden='true'>→</span></a>"
+                "<p>Consulte e, conforme as permissões da sua função, crie publicações "
+                "nas Páginas Facebook ligadas a este workspace.</p></div>"
+                "<div class='publishing-actions'>" + publishing_actions + "</div>"
                 "</section>"
             )
 
@@ -323,7 +330,7 @@ h2{font-size:18px;margin:0 0 5px}
 .section-label{color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:.08em;margin:0 0 8px}
 .publishing h2{font-size:18px;margin:0 0 7px}
 .publishing p:not(.section-label){color:#94a3b8;font-size:14px;line-height:1.5;margin:0;max-width:700px}
-.publishing>a{display:inline-flex;align-items:center;gap:12px;padding:11px 14px;background:#1e293b;border-radius:9px;white-space:nowrap}
+.publishing-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.publishing-actions>a{display:inline-flex;align-items:center;gap:12px;padding:11px 14px;background:#1e293b;border-radius:9px;white-space:nowrap}
 </style></head><body><main>
 <header><div><p class="eyebrow">PMW · Serviços integrados</p><h1>Centro de Comunicação</h1>
 <p class="intro">Aceda às conversas dos seus canais num único ponto. Cada caixa de entrada mantém a sua integração, permissões e protecção de dados.</p>
