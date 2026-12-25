@@ -85,6 +85,8 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
     @server.post("/facebook/publish")
     @require_permission("publishing.create")
     def facebook_publish_submit():
+        # Flask enforces this while parsing multipart data, including streamed bodies.
+        request.max_content_length = MAX_UPLOAD_REQUEST_BYTES
         # Reject oversized multipart bodies before Flask parses form fields/files.
         content_length = request.content_length
         if content_length is not None and content_length > MAX_UPLOAD_REQUEST_BYTES:
