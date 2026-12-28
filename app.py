@@ -531,9 +531,9 @@ PUBLIC_HOME_PAGE = """<!doctype html>
   <style>
     :root{color-scheme:dark;--bg:#020617;--panel:#111827;--line:#263449;--text:#f8fafc;--muted:#a7b4c7;--blue:#38bdf8;--green:#22c55e}
     *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#0c2344 0,var(--bg) 55%);color:var(--text);font-family:Inter,Arial,sans-serif;line-height:1.6}
-    a{color:inherit}.wrap{width:min(1120px,92%);margin:auto}.nav{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:22px 0}.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:18px}.brand img{width:64px;height:64px;object-fit:cover;object-position:center;border-radius:12px;background:#fff;padding:0;flex:0 0 64px}.brand-copy{display:flex;flex-direction:column;gap:3px}.brand-slogan{display:block;max-width:270px;color:var(--muted);font-size:13px;line-height:1.35;font-weight:700}.navlinks{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.btn{display:inline-block;text-decoration:none;font-weight:700;padding:11px 17px;border-radius:10px;background:var(--blue);color:#06111f}.btn.secondary{background:transparent;border:1px solid #456078;color:var(--text)}.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}.btn:focus-visible,a:focus-visible{outline:3px solid #7dd3fc;outline-offset:3px}.trust-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:8px 0 24px}.trust-item{display:flex;gap:10px;align-items:flex-start;padding:15px;border:1px solid var(--line);border-radius:12px;background:rgba(15,23,42,.72)}.trust-item strong{display:block;font-size:14px}.trust-item span{display:block;color:var(--muted);font-size:13px;line-height:1.45}.microcopy{color:var(--muted);font-size:13px;max-width:680px;margin-top:14px}.step-number{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#0b2b45;color:var(--blue);font-weight:800}
+    a{color:inherit}.wrap{width:min(1120px,92%);margin:auto}.nav{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:22px 0}.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:18px}.brand img{width:64px;height:64px;object-fit:cover;object-position:center;border-radius:12px;background:#fff;padding:0;flex:0 0 64px}.brand-copy{display:flex;flex-direction:column;gap:6px}.brand-slogan{display:block;max-width:270px;color:var(--muted);font-size:13px;line-height:1.35;font-weight:700}.navlinks{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.btn{display:inline-block;text-decoration:none;font-weight:700;padding:11px 17px;border-radius:10px;background:var(--blue);color:#06111f}.btn.secondary{background:transparent;border:1px solid #456078;color:var(--text)}.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}.btn:focus-visible,a:focus-visible{outline:3px solid #7dd3fc;outline-offset:3px}.trust-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:8px 0 24px}.trust-item{display:flex;gap:10px;align-items:flex-start;padding:15px;border:1px solid var(--line);border-radius:12px;background:rgba(15,23,42,.72)}.trust-item strong{display:block;font-size:14px}.trust-item span{display:block;color:var(--muted);font-size:13px;line-height:1.45}.microcopy{color:var(--muted);font-size:13px;max-width:680px;margin-top:14px}.step-number{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#0b2b45;color:var(--blue);font-weight:800}
     .home-search-wrap{position:relative;z-index:5;margin-top:4px}.home-search{max-width:820px;margin:0 auto;padding:18px 20px;border:1px solid #31506f;border-radius:16px;background:linear-gradient(135deg,rgba(15,35,60,.96),rgba(17,24,39,.96));box-shadow:0 14px 38px rgba(0,0,0,.22)}.home-search-heading{display:flex;align-items:center;gap:12px;margin-bottom:13px}.home-search-icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:11px;background:#0b2b45;color:var(--blue);font-size:27px}.home-search-heading strong{display:block;font-size:15px}.home-search-heading small{display:block;color:var(--muted);font-size:12px}.home-search-form{display:flex;gap:10px;align-items:stretch}.home-search-form input{min-width:0;flex:1;padding:13px 15px;border:1px solid #456078;border-radius:10px;background:#081426;color:var(--text);font:inherit;outline:none}.home-search-form input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(56,189,248,.16)}.home-search-form button{border:0;border-radius:10px;padding:0 20px;background:var(--blue);color:#06111f;font:inherit;font-weight:800;cursor:pointer}.home-search-results{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:7px}.home-search-results[hidden]{display:none}.home-search-result{display:block;padding:10px 12px;border-radius:9px;background:rgba(2,6,23,.55);text-decoration:none}.home-search-result:hover{background:#17304d}.home-search-result strong{display:block;font-size:13px}.home-search-result span{display:block;color:var(--muted);font-size:12px}.home-search-empty{color:var(--muted);font-size:13px;padding:8px 2px}
-    .hero{padding:64px 0 48px;max-width:none}.hero-layout{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(300px,.88fr);gap:44px;align-items:center}.hero-copy{min-width:0}.hero-visual{position:relative;overflow:hidden;padding:26px;border:1px solid #244565;border-radius:24px;background:linear-gradient(145deg,rgba(14,42,72,.96),rgba(9,17,34,.96));box-shadow:0 24px 70px rgba(0,0,0,.24)}.hero-visual:before{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(56,189,248,.12);filter:blur(8px);right:-75px;top:-90px}.visual-kicker{position:relative;color:var(--blue);font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}.visual-title{position:relative;font-size:23px;line-height:1.25;font-weight:800;margin:10px 0 20px}.visual-row{position:relative;display:flex;align-items:center;gap:12px;padding:14px;margin-top:10px;border:1px solid rgba(148,163,184,.2);border-radius:13px;background:rgba(2,6,23,.42)}.visual-icon{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:11px;background:#0b2b45;color:var(--blue);font-size:19px}.visual-row strong{display:block;font-size:14px}.visual-row small{display:block;color:var(--muted);font-size:12px;line-height:1.4}.hero h1{font-size:clamp(36px,4.6vw,58px);line-height:1.08;letter-spacing:-.045em;margin:18px 0}.hero p{font-size:18px;color:var(--muted);max-width:680px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+    .hero{padding:28px 0 48px;max-width:none}.hero-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.85fr);gap:28px;align-items:center}.hero-copy{min-width:0}.hero-visual{position:relative;overflow:hidden;padding:26px;border:1px solid #244565;border-radius:24px;background:linear-gradient(145deg,rgba(14,42,72,.96),rgba(9,17,34,.96));box-shadow:0 24px 70px rgba(0,0,0,.24)}.hero-visual:before{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(56,189,248,.12);filter:blur(8px);right:-75px;top:-90px}.visual-kicker{position:relative;color:var(--blue);font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}.visual-title{position:relative;font-size:23px;line-height:1.25;font-weight:800;margin:10px 0 20px}.visual-row{position:relative;display:flex;align-items:center;gap:12px;padding:14px;margin-top:10px;border:1px solid rgba(148,163,184,.2);border-radius:13px;background:rgba(2,6,23,.42)}.visual-icon{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:11px;background:#0b2b45;color:var(--blue);font-size:19px}.visual-row strong{display:block;font-size:14px}.visual-row small{display:block;color:var(--muted);font-size:12px;line-height:1.4}.hero h1{font-size:clamp(34px,3.8vw,50px);line-height:1.08;letter-spacing:-.045em;margin:16px 0}.hero p{font-size:18px;color:var(--muted);max-width:680px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
     .section{padding:42px 0}.section h2{font-size:clamp(26px,4vw,36px);margin:0 0 12px}.intro{color:var(--muted);max-width:760px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:24px}.card{background:rgba(17,24,39,.86);border:1px solid var(--line);border-radius:16px;padding:22px}.card h3{margin:8px 0}.card p{color:var(--muted);margin-bottom:0}.symbol{font-size:25px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:30px}.metric{padding:18px;border-radius:14px;background:#0b1730;border:1px solid #1d3554}.metric strong{display:block;color:var(--blue);font-size:21px}.metric span{color:var(--muted);font-size:13px}.cta{margin:45px 0;padding:30px;border-radius:18px;border:1px solid #1d4562;background:linear-gradient(120deg,#0c2440,#111827)}footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-size:13px}
     @media(max-width:820px){.hero-layout{grid-template-columns:1fr;gap:28px}.hero-visual{max-width:640px}.hero{padding-top:44px}}@media(max-width:600px){.home-search{padding:15px}.home-search-form{flex-direction:column}.home-search-form button{min-height:44px}.nav{align-items:flex-start;flex-direction:column}.hero{padding:38px 0 30px}.hero p{font-size:16px}.hero-visual{padding:20px}.navlinks{gap:8px}.btn{padding:10px 13px}.cta{padding:22px}}
   </style>
@@ -646,7 +646,7 @@ PUBLIC_HOME_PAGE = """<!doctype html>
         <div class="symbol">☎️</div>
         <h3>Telefone / WhatsApp</h3>
         <p><a href="tel:+258849550202">+258 84 955 0202</a></p>
-        <div class="actions"><a class="btn" href="https://wa.me/258823002555" target="_blank" rel="noopener noreferrer">Contactar pelo WhatsApp</a></div>
+        <div class="actions"><a class="btn" href="https://wa.me/258849550202" target="_blank" rel="noopener noreferrer">Contactar pelo WhatsApp</a></div>
       </article>
       <article class="card">
         <div class="symbol">📍</div>
@@ -665,6 +665,10 @@ PUBLIC_HOME_PAGE = """<!doctype html>
 <script>
 (function () {
   const translations = {
+    "PMW Social Media Dashboard AI | Comunicação e Inteligência Social": "PMW Social Media Dashboard AI | Social Media Communication and Intelligence",
+    "O titular da conta ou o cliente pode solicitar acesso, correcção ou eliminação dos dados associados à integração. Envie o pedido para": "The account holder or customer may request access to, correction or deletion of data associated with the integration. Send the request to",
+    "Não foram encontrados resultados. Experimente outra palavra-chave.": "No results found. Try another keyword.",
+    "Conteúdo da página": "Page content",
     "PMW Social Media Dashboard AI | Análise de Redes Sociais": "PMW Social Media Dashboard AI | Social Media Analytics",
     "Acompanhe métricas de redes sociais, crescimento, alcance e envolvimento num dashboard com indicadores e apoio de inteligência artificial.": "Track social media metrics, growth, reach and engagement in a dashboard with indicators and AI-powered insights.",
     "Dados organizados. Decisões mais informadas.": "Organised data. Better-informed decisions.",
@@ -676,18 +680,11 @@ PUBLIC_HOME_PAGE = """<!doctype html>
     "Consulte o relatório no dashboard e exporte-o em PDF.": "View the report in the dashboard and export it as a PDF.",
     "Símbolo PMW Consultoria": "PMW Consultoria logo",
     "Transforme os Seus Dados em Oportunidades de Negócio": "Turn Your Data into Business Opportunities",
-    "Entrar": "Log in", "Criar conta": "Create account", "Acesso antecipado": "Early access", "Contacto": "Contact",
     "Analytics • Métricas • Inteligência Artificial": "Analytics • Metrics • Artificial Intelligence",
     "Acompanhe as suas redes sociais. Decida com inteligência.": "Track your social media. Make smarter decisions.",
     "Transforme métricas em decisões estratégicas. Analise o desempenho, acompanhe tendências e descubra oportunidades para impulsionar os resultados do seu negócio — com indicadores claros e apoio de inteligência artificial.": "Turn metrics into strategic decisions. Analyse performance, track trends and discover opportunities to grow your business—with clear indicators and AI-powered insights.",
-    "Começar o trial de 30 dias": "Start your 30-day trial", "Entrar na lista de espera": "Join the waitlist", "Já tenho uma conta": "I already have an account",
     "Comece com uma visão mais clara do desempenho das suas redes sociais. Crie a sua conta e explore as funcionalidades disponíveis durante o período de experiência de 30 dias.": "Get a clearer view of your social media performance. Create an account and explore the available features during your 30-day trial.",
     "Benefícios e confiança": "Benefits and trust",
-    "Visão clara": "Clear insights", "Métricas organizadas para compreender o desempenho.": "Organised metrics to understand performance.",
-    "Acesso protegido": "Protected access", "As áreas privadas exigem autenticação.": "Private areas require authentication.",
-    "Ligação autorizada": "Authorised connection", "Conecte contas através do fluxo oficial de autorização disponível.": "Connect accounts through the available official authorisation flow.",
-    "Indicadores disponíveis": "Available metrics", "Seguidores": "Followers", "Evolução da audiência": "Audience growth",
-    "Alcance": "Reach", "Distribuição do conteúdo": "Content distribution", "Engajamento": "Engagement", "Interação com o público": "Audience interaction", "Score IA": "AI Score", "Indicador de apoio à análise": "An indicator to support analysis",
     "O que pode acompanhar": "What you can track",
     "Uma visão organizada para ajudar a compreender o desempenho, identificar alterações e orientar os próximos passos.": "An organised view to help understand performance, identify changes and guide next steps.",
     "Métricas num só lugar": "Metrics in one place",
@@ -700,22 +697,98 @@ PUBLIC_HOME_PAGE = """<!doctype html>
     "Comece com o período de experiência de 30 dias e descubra como os indicadores, alertas e recomendações podem apoiar a sua análise. A disponibilidade de cada métrica depende da rede social, das permissões e dos dados recebidos.": "Start your 30-day trial and discover how metrics, alerts and recommendations can support your analysis. Metric availability depends on the social network, permissions and data received.",
     "Experimentar gratuitamente por 30 dias": "Try it free for 30 days",
     "Sem promessas de resultados automáticos: a plataforma ajuda a interpretar dados para apoiar decisões mais informadas. Consulte os detalhes do plano antes de subscrever.": "No promises of automatic results: the platform helps interpret data to support better-informed decisions. Review plan details before subscribing.",
-    "Como começar": "How to get started", "São três passos simples para começar a explorar a plataforma.": "Three simple steps to start exploring the platform.",
-    "Crie a sua conta": "Create your account", "Registe-se para iniciar o período de experiência de 30 dias.": "Sign up to start your 30-day trial.",
-    "Ligue uma rede social": "Connect a social network", "Autorize a ligação através do fluxo oficial e conceda apenas as permissões solicitadas.": "Authorise the connection through the official flow and grant only the requested permissions.",
-    "Explore os indicadores": "Explore the metrics", "Consulte os dados disponíveis, acompanhe tendências e reveja as recomendações.": "Review available data, track trends and revisit recommendations.",
     "Contacte a PMW Consultoria": "Contact PMW Consultoria",
     "Tem dúvidas ou precisa de apoio? Entre em contacto connosco através do email ou telefone.": "Have questions or need support? Contact us by email or phone.",
-    "Telefone / WhatsApp": "Phone / WhatsApp", "Contactar pelo WhatsApp": "Contact us on WhatsApp",
-    "Morada": "Address", "Enviar email": "Send email", "Ligar para +258 84 955 0202": "Call +258 84 955 0202"
+    "Idioma / Language": "Language",
+    "Language / Idioma": "Language",
+    "Português": "Portuguese",
+    "Pesquisar na página Home...": "Search the homepage...",
+    "Pesquisar conteúdos da página Home": "Search homepage content",
+    "Pesquisar": "Search",
+    "O que procura?": "What are you looking for?",
+    "Pesquise funcionalidades, métricas, privacidade ou contactos da PMW.": "Search for PMW features, metrics, privacy information or contact details.",
+    "Comunicação • Métricas • Inteligência Artificial": "Communication • Metrics • Artificial Intelligence",
+    "Comunicação centralizada. Inteligência para decidir.": "Centralised communication. Intelligence to make decisions.",
+    "Centralize as conversas do WhatsApp, Facebook Messenger e Instagram num único Centro de Comunicação. Acompanhe o desempenho das suas redes sociais, analise métricas e descubra oportunidades com apoio de inteligência artificial.": "Bring WhatsApp, Facebook Messenger and Instagram conversations together in one Communication Centre. Track your social media performance, analyse metrics and discover opportunities with the support of artificial intelligence.",
+    "Crie a sua conta e explore as funcionalidades disponíveis durante o período de experiência de 30 dias.": "Create your account and explore the available features during your 30-day trial.",
+    "Converse, acompanhe e decida num só lugar.": "Connect, monitor and make decisions in one place.",
+    "Centro de Comunicação": "Communication Centre",
+    "Consulte conversas do WhatsApp, Facebook Messenger e Instagram num único ambiente.": "View WhatsApp, Facebook Messenger and Instagram conversations in one place.",
+    "Centralize o relacionamento com o público e acompanhe os resultados das suas redes sociais, mantendo cada canal e as suas métricas identificados.": "Centralise audience interactions and track your social media results, keeping each channel and its metrics clearly identified.",
+    "Comunicação e desempenho numa única plataforma": "Communication and performance in one platform",
+    "Centralize as conversas do WhatsApp, Facebook Messenger e Instagram Direct num único ponto de acesso, respeitando as permissões e integrações de cada canal.": "Bring WhatsApp, Facebook Messenger and Instagram Direct conversations together in one place, respecting each channel's permissions and integrations.",
+    "Centralize a comunicação. Compreenda o desempenho. Decida melhor.": "Centralise communication. Understand performance. Make better decisions.",
+    "Comece com o período de experiência de 30 dias e explore o Centro de Comunicação, as métricas e as recomendações com IA. A disponibilidade de cada canal e indicador depende das integrações, permissões e dados recebidos.": "Start your 30-day trial and explore the Communication Centre, metrics and AI-powered recommendations. The availability of each channel and metric depends on integrations, permissions and the data received.",
+    "São três passos simples para começar a explorar a plataforma.": "Three simple steps to start exploring the platform.",
+    "Registe-se para iniciar o período de experiência de 30 dias.": "Sign up to start your 30-day trial.",
+    "Autorize a ligação através do fluxo oficial e conceda apenas as permissões solicitadas.": "Authorise the connection through the official flow and grant only the requested permissions.",
+    "Consulte os dados disponíveis, acompanhe tendências e reveja as recomendações.": "Review available data, track trends and revisit recommendations.",
+    "Privacidade, regras e procedimentos para ligações Meta": "Privacy, rules and procedures for Meta integrations",
+    "A PMW Social Media Dashboard AI utiliza as integrações oficiais disponibilizadas pela Meta, respeitando as permissões autorizadas pelo titular da conta e a finalidade apresentada durante a ligação.": "PMW Social Media Dashboard AI uses the official integrations provided by Meta, respecting the permissions authorised by the account holder and the purposes presented during connection.",
+    "1. Autorização e permissões": "1. Authorisation and permissions",
+    "A ligação ao Facebook e Instagram é iniciada através do fluxo oficial de autenticação da Meta. Nunca solicitamos nem pedimos que envie a sua palavra-passe da Meta à PMW. Reveja o ecrã de autorização e conceda apenas as permissões apresentadas e necessárias para as funcionalidades que pretende utilizar.": "Facebook and Instagram connections are initiated through Meta's official authorisation flow. We never ask you to provide your Meta password to PMW. Review the authorisation screen and grant only the permissions presented and required for the features you intend to use.",
+    "2. Utilização dos dados": "2. Data use",
+    "Os dados disponibilizados pelas APIs são utilizados para identificar a conta ligada, apresentar métricas e gerar análises e relatórios no dashboard. A informação é utilizada para prestar estas funcionalidades, não para vender dados pessoais ou criar perfis independentes para publicidade.": "Data made available through the APIs is used to identify the connected account, display metrics and generate analyses and reports in the dashboard. This information is used to provide these features, not to sell personal data or create independent advertising profiles.",
+    "3. Segurança e confidencialidade": "3. Security and confidentiality",
+    "A PMW aplica controlos de acesso e medidas técnicas e organizacionais para proteger os dados e limitar o acesso a pessoas autorizadas. Não partilhe códigos de autenticação, palavras-passe ou tokens. Suspeitas de acesso indevido ou vulnerabilidades devem ser comunicadas à nossa equipa.": "PMW applies access controls and technical and organisational measures to protect data and restrict access to authorised personnel. Do not share authentication codes, passwords or tokens. Suspected unauthorised access or vulnerabilities should be reported to our team.",
+    "Pode remover a ligação à plataforma e também revogar as permissões da aplicação nas definições de segurança e integrações da sua conta Meta. A revogação impede novos acessos através das permissões retiradas, mas não substitui um pedido de eliminação dos dados anteriormente guardados.": "You can disconnect the platform and revoke the application's permissions in your Meta account's security and integrations settings. Revocation prevents further access through the permissions withdrawn, but does not replace a request to delete data previously stored.",
+    "4. Desligar ou revogar o acesso": "4. Disconnect or revoke access",
+    "5. Acesso, correcção e eliminação de dados": "5. Data access, correction and deletion",
+    ", indicando a conta ou organização a que respeita. A equipa confirmará o pedido e tratará os dados de acordo com as obrigações legais aplicáveis.": ", identifying the relevant account or organisation. The team will confirm the request and process the data in accordance with applicable legal obligations.",
+    "Comunique imediatamente qualquer suspeita de acesso não autorizado, exposição de dados ou falha de segurança através de": "Immediately report any suspected unauthorised access, data exposure or security incident through",
+    ". Inclua uma descrição do ocorrido e os elementos necessários para investigarmos, sem enviar palavras-passe ou tokens.": ". Include a description of the incident and the information needed for investigation, without sending passwords or tokens.",
+    "A disponibilidade das integrações e dos indicadores depende das permissões aprovadas pela Meta, do tipo de conta e da disponibilidade das APIs. A aprovação da aplicação pela Meta não é garantida por esta informação. Para conhecer os dados tratados, os prazos de conservação, os destinatários e os direitos dos titulares, consulte a Política de Privacidade da PMW ou contacte-nos.": "The availability of integrations and metrics depends on Meta-approved permissions, account type and API availability. This information does not guarantee Meta app approval. For details about processed data, retention periods, recipients and data subject rights, consult PMW's Privacy Policy or contact us.",
+    "Avenida Patrice Lumumba, n.º 1125, R/C": "Avenida Patrice Lumumba, No. 1125, Ground Floor",
+    "Navegação principal": "Main navigation",
+    "Pesquisar na página inicial": "Search the homepage",
+    "Telefone / WhatsApp": "Phone / WhatsApp",
+    "Contactar pelo WhatsApp": "Contact us on WhatsApp",
+    "Morada": "Address",
+    "Enviar email": "Send email",
+    "Entrar": "Log in",
+    "Criar conta": "Create account",
+    "Contacto": "Contact",
+    "Começar o trial de 30 dias": "Start your 30-day trial",
+    "Já tenho uma conta": "I already have an account",
+    "Visão clara": "Clear insights",
+    "Métricas organizadas para compreender o desempenho.": "Organised metrics to understand performance.",
+    "Acesso protegido": "Protected access",
+    "As áreas privadas exigem autenticação.": "Private areas require authentication.",
+    "Ligação autorizada": "Authorised connection",
+    "Conecte contas através do fluxo oficial de autorização disponível.": "Connect accounts through the available official authorisation flow.",
+    "Indicadores disponíveis": "Available metrics",
+    "Seguidores": "Followers",
+    "Evolução da audiência": "Audience growth",
+    "Alcance": "Reach",
+    "Distribuição do conteúdo": "Content distribution",
+    "Engajamento": "Engagement",
+    "Interação com o público": "Audience interaction",
+    "Score IA": "AI Score",
+    "Indicador de apoio à análise": "An indicator to support analysis",
+    "Como começar": "How to get started",
+    "Crie a sua conta": "Create your account",
+    "Ligue uma rede social": "Connect a social network",
+    "Explore os indicadores": "Explore the metrics",
+    "6. Incidentes e apoio": "6. Incidents and support",
+    "Funcionalidades da plataforma": "Platform features",
+    "Ligar para +258 84 955 0202": "Call +258 84 955 0202"
   };
   const select = document.getElementById("home-language");
   if (!select) return;
   const originalText = new WeakMap();
+  const originalAttributes = new WeakMap();
+  const translatableAttributes = ["placeholder", "aria-label", "title", "alt"];
   function applyLanguage(language) {
     const english = language === "en";
     document.documentElement.lang = english ? "en" : "pt";
-    document.title = english ? translations["PMW Social Media Dashboard AI | Análise de Redes Sociais"] : "PMW Social Media Dashboard AI | Análise de Redes Sociais";
+    const pageTitle = "PMW Social Media Dashboard AI | Comunicação e Inteligência Social";
+    document.title = english ? translations[pageTitle] : pageTitle;
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.content = "PMW Social Media Dashboard AI";
+    const ogDescription = document.querySelector('meta[property="og:description"]');
+    if (ogDescription) ogDescription.content = english
+      ? "Centralised communication, metrics and intelligence to manage your social networks in one place."
+      : "Comunicação centralizada, métricas e inteligência para gerir as suas redes sociais num único ambiente.";
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
@@ -730,6 +803,21 @@ PUBLIC_HOME_PAGE = """<!doctype html>
         node.nodeValue = leading + (english ? translated : trimmed) + trailing;
       }
     }
+    document.querySelectorAll("*").forEach((element) => {
+      translatableAttributes.forEach((attribute) => {
+        if (!element.hasAttribute(attribute)) return;
+        let originals = originalAttributes.get(element);
+        if (!originals) {
+          originals = {};
+          originalAttributes.set(element, originals);
+        }
+        if (!(attribute in originals)) originals[attribute] = element.getAttribute(attribute);
+        const original = originals[attribute];
+        if (translations[original]) {
+          element.setAttribute(attribute, english ? translations[original] : original);
+        }
+      });
+    });
     const desc = document.querySelector('meta[name="description"]');
     if (desc) desc.content = english
       ? "Track social media metrics, growth, reach and engagement in a dashboard with indicators and AI-powered insights."
@@ -760,7 +848,7 @@ PUBLIC_HOME_PAGE = """<!doctype html>
     const matches=[];
     sections.forEach((section,index)=>{
       const heading=section.querySelector("h1,h2,h3");
-      const title=heading?heading.textContent.trim():"Conteúdo da página";
+      const title=heading?heading.textContent.trim():(document.documentElement.lang==="en"?"Page content":"Conteúdo da página");
       const text=clean(section.innerText);
       if(text.includes(term)){
         const excerpt=section.innerText.replace(/\\s+/g," ").trim();
@@ -768,8 +856,9 @@ PUBLIC_HOME_PAGE = """<!doctype html>
       }
     });
     results.hidden=false;
-    if(!matches.length){const empty=document.createElement("div");empty.className="home-search-empty";empty.textContent="Não foram encontrados resultados. Experimente outra palavra-chave.";results.appendChild(empty);return;}
-    const count=document.createElement("div");count.className="home-search-empty";count.textContent=matches.length+" secção(ões) encontrada(s)";results.appendChild(count);
+    const english=document.documentElement.lang==="en";
+    if(!matches.length){const empty=document.createElement("div");empty.className="home-search-empty";empty.textContent=english?"No results found. Try another keyword.":"Não foram encontrados resultados. Experimente outra palavra-chave.";results.appendChild(empty);return;}
+    const count=document.createElement("div");count.className="home-search-empty";count.textContent=matches.length+(english?" section(s) found":" secção(ões) encontrada(s)");results.appendChild(count);
     matches.slice(0,6).forEach(match=>{
       const link=document.createElement("a");link.className="home-search-result";link.href="#"+(match.section.id||"");
       if(!match.section.id)link.addEventListener("click",e=>{e.preventDefault();match.section.scrollIntoView({behavior:"smooth",block:"start"});});
