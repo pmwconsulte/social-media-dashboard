@@ -103,6 +103,7 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
             return "Pedido inválido ou expirado. Actualize a página.", 400
 
         page_row_id = (request.form.get("page") or "").strip()
+        language = "en" if request.form.get("lang", "pt").lower() == "en" else "pt"
         message = (request.form.get("message") or "").strip()
         upload = request.files.get("image")
         if not page_row_id:
@@ -183,7 +184,7 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
 
             post_id = str(payload.get("post_id") or payload.get("id"))
             print(f"[FACEBOOK PUBLISH] success=true page_row={page_row_id} post_id={post_id}")
-            return redirect(url_for("facebook_publish_page", page=page_row_id, published="1", post_id=post_id), code=303)
+            return redirect(url_for("facebook_publish_page", page=page_row_id, published="1", post_id=post_id, lang=language), code=303)
         except Exception as exc:
             print(f"[FACEBOOK PUBLISH] error={type(exc).__name__} page_row={page_row_id}")
             return "Não foi possível concluir a publicação. Verifique a ligação da Página.", 500
