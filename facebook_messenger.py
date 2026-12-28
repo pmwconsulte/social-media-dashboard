@@ -546,6 +546,7 @@ button{{border:0;border-radius:8px;padding:11px 16px;background:#2563eb;color:#f
                 translations = {
                     '<html lang="pt">': '<html lang="en">',
                     'Facebook Messenger — Caixa de Entrada': 'Facebook Messenger — Inbox',
+                    '<title>Facebook Messenger | PMW Dashboard</title>': '<title>Facebook Messenger Inbox | PMW Dashboard</title>',
                     'Últimas 100 mensagens': 'Latest 100 messages',
                     '← Voltar ao Centro de Comunicação': '← Back to Communication Centre',
                     'Activar webhook desta Página': 'Enable this Page webhook',
