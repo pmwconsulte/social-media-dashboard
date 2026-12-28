@@ -17,6 +17,8 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
     def facebook_publish_page():
         if not session.get("authenticated"):
             return redirect(url_for("login"))
+        english = request.args.get("lang", "pt").lower() == "en"
+        tr = lambda pt, en: en if english else pt
         conn = None
         try:
             conn = get_connection()
@@ -34,13 +36,11 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
                 pages = cur.fetchall()
         except Exception as exc:
             print(f"[FACEBOOK PUBLISH] pages_load_error={type(exc).__name__}")
-            return "Não foi possível carregar as Páginas ligadas.", 500
+            return tr("Não foi possível carregar as Páginas ligadas.", "Could not load the connected Pages."), 500
         finally:
             if conn:
                 conn.close()
 
-        english = request.args.get("lang", "pt").lower() == "en"
-        tr = lambda pt, en: en if english else pt
         language_switch = (
             '<nav aria-label="Language" style="display:flex;gap:12px;justify-content:flex-end">'
             '<a href="?lang=en" lang="en">English</a><a href="?lang=pt" lang="pt">Português</a></nav>'
@@ -92,26 +92,31 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
     @server.post("/facebook/publish")
     @require_permission("publishing.create")
     def facebook_publish_submit():
+        language = "en" if request.values.get("lang", "pt").lower() == "en" else "pt"
+        english = language == "en"
+        tr = lambda pt, en: en if english else pt
         # Flask enforces this while parsing multipart data, including streamed bodies.
         request.max_content_length = MAX_UPLOAD_REQUEST_BYTES
         # Reject oversized multipart bodies before Flask parses form fields/files.
         content_length = request.content_length
         if content_length is not None and content_length > MAX_UPLOAD_REQUEST_BYTES:
-            return "O pedido excede o limite permitido para publicação de imagem.", 413
+            return tr("O pedido excede o limite permitido para publicação de imagem.", "The request exceeds the allowed image upload size."), 413
 
         if not valid_csrf_token(session, request.form.get("csrf_token", "")):
-            return "Pedido inválido ou expirado. Actualize a página.", 400
+            return tr("Pedido inválido ou expirado. Actualize a página.", "The request is invalid or has expired. Refresh the page."), 400
 
         page_row_id = (request.form.get("page") or "").strip()
         language = "en" if request.form.get("lang", "pt").lower() == "en" else "pt"
+        english = language == "en"
+        tr = lambda pt, en: en if english else pt
         message = (request.form.get("message") or "").strip()
         upload = request.files.get("image")
         if not page_row_id:
-            return "Seleccione uma Página Facebook.", 400
+            return tr("Seleccione uma Página Facebook.", "Select a Facebook Page."), 400
         if not message and (not upload or not upload.filename):
-            return "Escreva uma mensagem ou seleccione uma imagem.", 400
+            return tr("Escreva uma mensagem ou seleccione uma imagem.", "Enter a message or choose an image."), 400
         if len(message) > 63206:
-            return "A mensagem excede o limite permitido pelo Facebook.", 400
+            return tr("A mensagem excede o limite permitido pelo Facebook.", "The message exceeds Facebook's allowed length."), 400
 
         image_bytes = None
         image_mime = ""
@@ -124,12 +129,12 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
                 "image/gif": lambda data: data.startswith((b"GIF87a", b"GIF89a")),
             }
             if image_mime not in allowed_signatures:
-                return "Formato não suportado. Utilize JPEG, PNG ou GIF.", 400
+                return tr("Formato não suportado. Utilize JPEG, PNG or GIF.", "Unsupported format. Use JPEG, PNG or GIF."), 400
             image_bytes = upload.read(MAX_IMAGE_BYTES + 1)
             if not image_bytes or len(image_bytes) > MAX_IMAGE_BYTES:
-                return "A imagem deve ter conteúdo e não pode exceder 10 MB.", 400
+                return tr("A imagem deve ter conteúdo e não pode exceder 10 MB.", "The image must not be empty and cannot exceed 10 MB."), 400
             if not allowed_signatures[image_mime](image_bytes):
-                return "O conteúdo da imagem não corresponde ao formato declarado.", 400
+                return tr("O conteúdo da imagem não corresponde ao formato declarado.", "The image content does not match its declared format."), 400
             image_name = os.path.basename(upload.filename.replace("\\", "/"))[:120] or "upload"
 
         conn = None
@@ -148,7 +153,7 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
                 )
                 page = cur.fetchone()
             if not page:
-                return "A Página não pertence a este workspace ou não está ligada.", 404
+                return tr("A Página não pertence a este workspace ou não está ligada.", "This Page does not belong to this workspace or is not connected."), 404
 
             token = token_cipher().decrypt(page[2].encode("utf-8")).decode("utf-8")
             version = os.getenv("FACEBOOK_GRAPH_API_VERSION", "v25.0").strip()
@@ -172,22 +177,22 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
                     payload = {}
             except requests.Timeout:
                 print(f"[FACEBOOK PUBLISH] timeout page_row={page_row_id}; result_requires_manual_check=true")
-                return "A Meta não confirmou a resposta. Verifique a Página antes de repetir para evitar duplicações.", 504
+                return tr("A Meta não confirmou a resposta. Verifique a Página antes de repetir para evitar duplicações.", "Meta did not confirm the result. Check the Page before retrying to avoid duplicate posts."), 504
             except requests.RequestException as exc:
                 print(f"[FACEBOOK PUBLISH] network_error={type(exc).__name__} page_row={page_row_id}")
-                return "Não foi possível confirmar o resultado. Verifique a Página antes de repetir.", 502
+                return tr("Não foi possível confirmar o resultado. Verifique a Página antes de repetir.", "Could not confirm the result. Check the Page before retrying."), 502
 
             if not response.ok or not isinstance(payload, dict) or not (payload.get("id") or payload.get("post_id")):
                 error = payload.get("error", {}) if isinstance(payload, dict) else {}
                 print(f"[FACEBOOK PUBLISH] rejected http={response.status_code} code={error.get('code')} subcode={error.get('error_subcode')} page_row={page_row_id}")
-                return "A Meta não confirmou a publicação. Verifique as permissões e confirme que não foi criada antes de tentar novamente.", 502
+                return tr("A Meta não confirmou a publicação. Verifique as permissões e confirme que não foi criada antes de tentar novamente.", "Meta did not confirm the post. Check permissions and verify that it was not created before trying again."), 502
 
             post_id = str(payload.get("post_id") or payload.get("id"))
             print(f"[FACEBOOK PUBLISH] success=true page_row={page_row_id} post_id={post_id}")
             return redirect(url_for("facebook_publish_page", page=page_row_id, published="1", post_id=post_id, lang=language), code=303)
         except Exception as exc:
             print(f"[FACEBOOK PUBLISH] error={type(exc).__name__} page_row={page_row_id}")
-            return "Não foi possível concluir a publicação. Verifique a ligação da Página.", 500
+            return tr("Não foi possível concluir a publicação. Verifique a ligação da Página.", "Could not complete the post. Check the Page connection."), 500
         finally:
             if conn:
                 conn.close()
