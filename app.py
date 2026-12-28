@@ -665,6 +665,10 @@ PUBLIC_HOME_PAGE = """<!doctype html>
 <script>
 (function () {
   const translations = {
+    "PMW Social Media Dashboard AI | Comunicação e Inteligência Social": "PMW Social Media Dashboard AI | Social Media Communication and Intelligence",
+    "O titular da conta ou o cliente pode solicitar acesso, correcção ou eliminação dos dados associados à integração. Envie o pedido para": "The account holder or customer may request access to, correction or deletion of data associated with the integration. Send the request to",
+    "Não foram encontrados resultados. Experimente outra palavra-chave.": "No results found. Try another keyword.",
+    "Conteúdo da página": "Page content",
     "PMW Social Media Dashboard AI | Análise de Redes Sociais": "PMW Social Media Dashboard AI | Social Media Analytics",
     "Acompanhe métricas de redes sociais, crescimento, alcance e envolvimento num dashboard com indicadores e apoio de inteligência artificial.": "Track social media metrics, growth, reach and engagement in a dashboard with indicators and AI-powered insights.",
     "Dados organizados. Decisões mais informadas.": "Organised data. Better-informed decisions.",
@@ -777,7 +781,14 @@ PUBLIC_HOME_PAGE = """<!doctype html>
   function applyLanguage(language) {
     const english = language === "en";
     document.documentElement.lang = english ? "en" : "pt";
-    document.title = english ? translations["PMW Social Media Dashboard AI | Análise de Redes Sociais"] : "PMW Social Media Dashboard AI | Análise de Redes Sociais";
+    const pageTitle = "PMW Social Media Dashboard AI | Comunicação e Inteligência Social";
+    document.title = english ? translations[pageTitle] : pageTitle;
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.content = "PMW Social Media Dashboard AI";
+    const ogDescription = document.querySelector('meta[property="og:description"]');
+    if (ogDescription) ogDescription.content = english
+      ? "Centralised communication, metrics and intelligence to manage your social networks in one place."
+      : "Comunicação centralizada, métricas e inteligência para gerir as suas redes sociais num único ambiente.";
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
@@ -837,7 +848,7 @@ PUBLIC_HOME_PAGE = """<!doctype html>
     const matches=[];
     sections.forEach((section,index)=>{
       const heading=section.querySelector("h1,h2,h3");
-      const title=heading?heading.textContent.trim():"Conteúdo da página";
+      const title=heading?heading.textContent.trim():(document.documentElement.lang==="en"?"Page content":"Conteúdo da página");
       const text=clean(section.innerText);
       if(text.includes(term)){
         const excerpt=section.innerText.replace(/\\s+/g," ").trim();
@@ -845,8 +856,9 @@ PUBLIC_HOME_PAGE = """<!doctype html>
       }
     });
     results.hidden=false;
-    if(!matches.length){const empty=document.createElement("div");empty.className="home-search-empty";empty.textContent="Não foram encontrados resultados. Experimente outra palavra-chave.";results.appendChild(empty);return;}
-    const count=document.createElement("div");count.className="home-search-empty";count.textContent=matches.length+" secção(ões) encontrada(s)";results.appendChild(count);
+    const english=document.documentElement.lang==="en";
+    if(!matches.length){const empty=document.createElement("div");empty.className="home-search-empty";empty.textContent=english?"No results found. Try another keyword.":"Não foram encontrados resultados. Experimente outra palavra-chave.";results.appendChild(empty);return;}
+    const count=document.createElement("div");count.className="home-search-empty";count.textContent=matches.length+(english?" section(s) found":" secção(ões) encontrada(s)");results.appendChild(count);
     matches.slice(0,6).forEach(match=>{
       const link=document.createElement("a");link.className="home-search-result";link.href="#"+(match.section.id||"");
       if(!match.section.id)link.addEventListener("click",e=>{e.preventDefault();match.section.scrollIntoView({behavior:"smooth",block:"start"});});
