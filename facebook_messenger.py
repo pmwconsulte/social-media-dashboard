@@ -578,12 +578,20 @@ button{{border:0;border-radius:8px;padding:11px 16px;background:#2563eb;color:#f
                     '</nav><h1>'
                 )
                 page = page.replace(
-                    'name="csrf_token" value="{escape(csrf)}">',
-                    'name="csrf_token" value="{escape(csrf)}"><input type="hidden" name="lang" value="en">'
+                    f'name="csrf_token" value="{escape(csrf)}">',
+                    f'name="csrf_token" value="{escape(csrf)}"><input type="hidden" name="lang" value="en">'
                 )
                 page = page.replace(
-                    '<input type="hidden" name="account" value="{escape(str(account_id))}">',
-                    '<input type="hidden" name="account" value="{escape(str(account_id))}"><input type="hidden" name="lang" value="en">'
+                    f'<input type="hidden" name="account" value="{escape(str(account_id))}">',
+                    f'<input type="hidden" name="account" value="{escape(str(account_id))}"><input type="hidden" name="lang" value="en">'
+                )
+                page = page.replace(
+                    '<button type="submit">Enable this Page webhook</button>',
+                    '<button type="submit" title="Subscribe this connected Page to Messenger webhook events.">Enable this Page webhook</button>'
+                )
+                page = page.replace(
+                    '<button type="submit">Send reply</button>',
+                    '<button type="submit" title="Send this reply to the selected Messenger contact.">Send reply</button>'
                 )
                 page = page.replace(
                     'placeholder="Pesquisar por PSID ou mensagem"',
