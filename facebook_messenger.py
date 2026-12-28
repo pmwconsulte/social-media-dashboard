@@ -500,7 +500,11 @@ def register_facebook_messenger(server):
                 safe_psid = escape(str(psid or ""))
                 safe_body = escape(str(body or "Mensagem sem texto"))
                 date_label = escape(stamp.strftime("%d/%m/%Y %H:%M") if stamp else "Data indisponível")
-                direction_label = "Enviada" if direction == "outbound" else "Recebida"
+                direction_label = (
+                    ("Sent" if direction == "outbound" else "Received")
+                    if english else
+                    ("Enviada" if direction == "outbound" else "Recebida")
+                )
                 profile = profiles.get(str(psid), {})
                 sender_name = escape(str(profile.get("name") or "Contacto Messenger"))
                 picture_url = str(profile.get("picture") or "").strip()
