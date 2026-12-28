@@ -771,18 +771,6 @@ PUBLIC_HOME_PAGE = """<!doctype html>
     "Explore os indicadores": "Explore the metrics",
     "6. Incidentes e apoio": "6. Incidents and support",
     "Funcionalidades da plataforma": "Platform features",
-    "Benefícios e confiança": "Benefits and trust",
-    "Navegação principal": "Main navigation",
-    "Pesquisar na página inicial": "Search the homepage",
-    "Pesquisar conteúdos da página Home": "Search homepage content",
-    "Indicadores disponíveis": "Available metrics",
-    "Privacidade, regras e procedimentos para ligações Meta": "Privacy, rules and procedures for Meta integrations",
-    "Contacte a PMW Consultoria": "Contact PMW Consultoria",
-    "Tem dúvidas ou precisa de apoio? Entre em contacto connosco através do email ou telefone.": "Have questions or need support? Contact us by email or phone.",
-    "Telefone / WhatsApp": "Phone / WhatsApp",
-    "Contactar pelo WhatsApp": "Contact us on WhatsApp",
-    "Morada": "Address",
-    "Enviar email": "Send email",
     "Ligar para +258 84 955 0202": "Call +258 84 955 0202"
   };
   const select = document.getElementById("home-language");
