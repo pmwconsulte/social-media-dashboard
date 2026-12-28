@@ -414,6 +414,7 @@ def register_facebook_messenger(server):
         if not session.get("authenticated"):
             return redirect(url_for("login"))
         workspace_slug = (session.get("workspace_slug") or "").strip()
+        english = request.values.get("lang", "pt").lower() == "en"
         requested_account = request.values.get("account", "").strip()
         conn = None
         try:
@@ -541,6 +542,61 @@ button{{border:0;border-radius:8px;padding:11px 16px;background:#2563eb;color:#f
 <form method="get" class="tools"><input type="hidden" name="account" value="{escape(str(account_id))}">
 <input type="search" name="q" value="{escape(term)}" placeholder="Pesquisar por PSID ou mensagem"><button type="submit">Pesquisar</button></form>
 {listing}</section></main></body></html>"""
+            if english:
+                translations = {
+                    '<html lang="pt">': '<html lang="en">',
+                    'Facebook Messenger — Caixa de Entrada': 'Facebook Messenger — Inbox',
+                    'Últimas 100 mensagens': 'Latest 100 messages',
+                    '← Voltar ao Centro de Comunicação': '← Back to Communication Centre',
+                    'Activar webhook desta Página': 'Enable this Page webhook',
+                    'Pesquisar por PSID ou mensagem': 'Search by PSID or message',
+                    'Pesquisar</button>': 'Search</button>',
+                    'Ainda não existem mensagens Messenger nesta Página.': 'There are no Messenger messages on this Page yet.',
+                    'Contacto Messenger': 'Messenger contact',
+                    'Mensagem sem texto': 'Message without text',
+                    'Data indisponível': 'Date unavailable',
+                    'Enviada': 'Sent',
+                    'Recebida': 'Received',
+                    'Escreva uma resposta...': 'Write a reply...',
+                    'Enviar resposta': 'Send reply',
+                    'Resposta livre disponível dentro das 24 horas após a última mensagem do cliente.': 'Free-form replies are available within 24 hours of the customer’s last message.',
+                    'Página Facebook': 'Facebook Page',
+                    'Não existe uma Página Facebook ligada neste workspace.': 'No Facebook Page is connected to this workspace.',
+                    'Últimas 100 mensagens': 'Latest 100 messages',
+                    'Activar webhook': 'Enable webhook',
+                    'Webhook da Página activado.': 'Page webhook enabled.',
+                    'Resposta enviada.': 'Reply sent.',
+                    'Mensagem enviada com sucesso.': 'Message sent successfully.',
+                }
+                for source_text, translated_text in translations.items():
+                    page = page.replace(source_text, translated_text)
+                page = page.replace(
+                    '<header><div><h1>',
+                    '<header><div><nav aria-label="Language" style="display:flex;gap:12px;justify-content:flex-end">'
+                    '<a href="?account=' + escape(str(account_id)) + '&lang=en" lang="en">English</a>'
+                    '<a href="?account=' + escape(str(account_id)) + '&lang=pt" lang="pt">Português</a>'
+                    '</nav><h1>'
+                )
+                page = page.replace(
+                    'name="csrf_token" value="{escape(csrf)}">',
+                    'name="csrf_token" value="{escape(csrf)}"><input type="hidden" name="lang" value="en">'
+                )
+                page = page.replace(
+                    '<input type="hidden" name="account" value="{escape(str(account_id))}">',
+                    '<input type="hidden" name="account" value="{escape(str(account_id))}"><input type="hidden" name="lang" value="en">'
+                )
+                page = page.replace(
+                    'placeholder="Pesquisar por PSID ou mensagem"',
+                    'placeholder="Search by PSID or message" title="Find a conversation by sender ID or message text."'
+                )
+                page = page.replace(
+                    '<button type="submit">Activar this Page webhook</button>',
+                    '<button type="submit" title="Subscribe this connected Page to Messenger webhook events.">Enable this Page webhook</button>'
+                )
+                page = page.replace(
+                    '<button type="submit">Enviar resposta</button>',
+                    '<button type="submit" title="Send this reply to the selected Messenger contact.">Send reply</button>'
+                )
             return Response(page, status=200, mimetype="text/html")
         except requests.RequestException as exc:
             print(f"[FACEBOOK MESSENGER API] {type(exc).__name__}.")
