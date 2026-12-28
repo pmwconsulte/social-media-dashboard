@@ -122,6 +122,19 @@ def test_publish_page_is_reachable_and_identifies_workspace_page(publish_client)
     assert "PMW" in page
 
 
+def test_publish_page_supports_english_review_language(publish_client):
+    client, _ = publish_client
+    login(client)
+    response = client.get("/facebook/publish?lang=en")
+    page = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert '<html lang="en">' in page
+    assert "Publish to Facebook" in page
+    assert "Post caption" in page
+    assert "Publish to Page" in page
+    assert "Facebook Page" in page
+
+
 def test_user_without_publishing_create_is_forbidden(publish_client, monkeypatch):
     client, _ = publish_client
     login(client)
