@@ -298,3 +298,18 @@ def test_meta_timeout_warns_against_blind_retry(publish_client, monkeypatch):
     })
     assert response.status_code == 504
     assert "antes de repetir" in response.get_data(as_text=True)
+
+
+
+def test_publish_validation_errors_are_english_when_requested(publish_client):
+    client, _ = publish_client
+    login(client)
+    token = csrf(client)
+    response = client.post("/facebook/publish", data={
+        "csrf_token": token,
+        "page": "page-own",
+        "lang": "en",
+        "message": "",
+    })
+    assert response.status_code == 400
+    assert response.get_data(as_text=True) == "Enter a message or choose an image."
