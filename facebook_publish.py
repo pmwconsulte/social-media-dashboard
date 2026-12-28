@@ -39,6 +39,12 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
             if conn:
                 conn.close()
 
+        english = request.args.get("lang", "pt").lower() == "en"
+        tr = lambda pt, en: en if english else pt
+        language_switch = (
+            '<nav aria-label="Language" style="display:flex;gap:12px;justify-content:flex-end">'
+            '<a href="?lang=en" lang="en">English</a><a href="?lang=pt" lang="pt">Português</a></nav>'
+        )
         selected_id = request.args.get("page", "")
         selected = next((p for p in pages if str(p[0]) == selected_id), pages[0] if pages else None)
         options = "".join(
@@ -50,7 +56,7 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
         notice = ""
         if request.args.get("published") == "1":
             post_id = html.escape(str(request.args.get("post_id", "")))
-            notice = '<p class="notice" role="status">A Meta confirmou a publicação. ID: ' + post_id + '. Confirme também a publicação na Página Facebook.</p>'
+            notice = '<p class="notice" role="status">' + tr("A Meta confirmou a publicação. ID: ", "Meta confirmed the post. ID: ") + post_id + tr(". Confirme também a publicação na Página Facebook.", ". Please verify the same post on the connected Facebook Page.") + '</p>'
         csrf = issue_csrf_token(session)
         form = ""
         if selected:
@@ -58,27 +64,28 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
                 '<form method="post" action="/facebook/publish" enctype="multipart/form-data">'
                 '<input type="hidden" name="csrf_token" value="' + html.escape(csrf, quote=True) + '">'
                 '<input type="hidden" name="page" value="' + html.escape(str(selected[0]), quote=True) + '">'
-                '<label for="message">Texto da publicação</label>'
+                '<input type="hidden" name="lang" value="' + ("en" if english else "pt") + '">'
+                '<label for="message" title="' + tr("Texto que será publicado na Página seleccionada.", "The caption that will be published on the selected Page.") + '">' + tr("Texto da publicação", "Post caption") + '</label>'
                 '<textarea id="message" name="message" maxlength="63206" rows="5"></textarea>'
-                '<label for="image">Imagem opcional (JPEG, PNG ou GIF; máximo 10 MB)</label>'
+                '<label for="image" title="' + tr("Imagem opcional que será publicada com a legenda.", "Optional image to publish with the caption.") + '">' + tr("Imagem opcional (JPEG, PNG ou GIF; máximo 10 MB)", "Optional image (JPEG, PNG or GIF; 10 MB maximum)") + '</label>'
                 '<input id="image" name="image" type="file" accept="image/jpeg,image/png,image/gif">'
-                '<button type="submit">Publicar na Página</button></form>'
-                '<p>Em caso de timeout, confirme primeiro a Página antes de tentar novamente.</p>'
+                '<button type="submit" title="' + tr("Envia a publicação à Página seleccionada através da API oficial da Meta.", "Publishes this post to the selected Page through the official Meta API.") + '">' + tr("Publicar na Página", "Publish to Page") + '</button></form>'
+                '<p>' + tr("Em caso de timeout, confirme primeiro a Página antes de tentar novamente.", "If a timeout occurs, check the Page before trying again to avoid duplicate posts.") + '</p>'
             )
         return (
-            '<!doctype html><html lang="pt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            '<title>Publicar no Facebook | PMW</title><style>'
+            '<!doctype html><html lang="' + ("en" if english else "pt") + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<title>' + tr("Publicar no Facebook | PMW", "Publish to Facebook | PMW") + '</title><style>'
             'body{font-family:Arial;background:#020617;color:#f8fafc;padding:24px}main{max-width:850px;margin:auto}'
             'section{background:#111827;border:1px solid #334155;border-radius:12px;padding:20px}'
             'label{display:block;margin:14px 0 6px}textarea{width:100%;box-sizing:border-box;min-height:130px}'
             'textarea,input,select,button{padding:11px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff}'
             'button{display:block;margin-top:16px;background:#0284c7;border:0;font-weight:bold;cursor:pointer}'
             '.notice{padding:12px;background:#064e3b;border-radius:8px;color:#d1fae5}a{color:#7dd3fc}'
-            '</style><main><p><a href="/facebook/posts">Voltar às publicações</a></p><h1>Publicar no Facebook</h1>'
-            '<p>Seleccione uma Página ligada a este workspace. A publicação será enviada à API oficial da Meta.</p>'
-            '<section><form method="get"><label for="page-select">Página</label><select id="page-select" name="page">' +
-            options + '</select><button type="submit">Seleccionar Página</button></form>' +
-            notice + form + ('<p>Não existem Páginas Facebook ligadas neste workspace.</p>' if not pages else '') +
+            '</style><main>' + language_switch + '<p><a href="/facebook/posts" title="' + tr("Ver as publicações devolvidas pela Meta.", "View posts returned by Meta.") + '">' + tr("Voltar às publicações", "Back to posts") + '</a></p><h1>' + tr("Publicar no Facebook", "Publish to Facebook") + '</h1>'
+            '<p>' + tr("Seleccione uma Página ligada a este workspace. A publicação será enviada à API oficial da Meta.", "Select a Facebook Page connected to this workspace. The post will be sent through the official Meta API.") + '</p>'
+            '<section><form method="get"><input type="hidden" name="lang" value="' + ("en" if english else "pt") + '"><label for="page-select" title="' + tr("Identidade da Página empresarial que receberá a publicação.", "Business Page identity that will receive the post.") + '">' + tr("Página", "Facebook Page") + '</label><select id="page-select" name="page" title="' + tr("Escolha a Página de destino.", "Choose the destination Page.") + '">' +
+            options + '</select><button type="submit">' + tr("Seleccionar Página", "Select Page") + '</button></form>' +
+            notice + form + ('<p>' + tr("Não existem Páginas Facebook ligadas neste workspace.", "No Facebook Pages are connected to this workspace.") + '</p>' if not pages else '') +
             '</section></main></html>'
         )
 
