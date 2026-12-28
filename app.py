@@ -772,6 +772,8 @@ PUBLIC_HOME_PAGE = """<!doctype html>
   const select = document.getElementById("home-language");
   if (!select) return;
   const originalText = new WeakMap();
+  const originalAttributes = new WeakMap();
+  const translatableAttributes = ["placeholder", "aria-label", "title", "alt"];
   function applyLanguage(language) {
     const english = language === "en";
     document.documentElement.lang = english ? "en" : "pt";
@@ -790,6 +792,21 @@ PUBLIC_HOME_PAGE = """<!doctype html>
         node.nodeValue = leading + (english ? translated : trimmed) + trailing;
       }
     }
+    document.querySelectorAll("*").forEach((element) => {
+      translatableAttributes.forEach((attribute) => {
+        if (!element.hasAttribute(attribute)) return;
+        let originals = originalAttributes.get(element);
+        if (!originals) {
+          originals = {};
+          originalAttributes.set(element, originals);
+        }
+        if (!(attribute in originals)) originals[attribute] = element.getAttribute(attribute);
+        const original = originals[attribute];
+        if (translations[original]) {
+          element.setAttribute(attribute, english ? translations[original] : original);
+        }
+      });
+    });
     const desc = document.querySelector('meta[name="description"]');
     if (desc) desc.content = english
       ? "Track social media metrics, growth, reach and engagement in a dashboard with indicators and AI-powered insights."
