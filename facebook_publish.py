@@ -129,7 +129,7 @@ def register_facebook_publish_route(server, get_connection, token_cipher):
                 "image/gif": lambda data: data.startswith((b"GIF87a", b"GIF89a")),
             }
             if image_mime not in allowed_signatures:
-                return tr("Formato não suportado. Utilize JPEG, PNG or GIF.", "Unsupported format. Use JPEG, PNG or GIF."), 400
+                return tr("Formato não suportado. Utilize JPEG, PNG ou GIF.", "Unsupported format. Use JPEG, PNG or GIF."), 400
             image_bytes = upload.read(MAX_IMAGE_BYTES + 1)
             if not image_bytes or len(image_bytes) > MAX_IMAGE_BYTES:
                 return tr("A imagem deve ter conteúdo e não pode exceder 10 MB.", "The image must not be empty and cannot exceed 10 MB."), 400
