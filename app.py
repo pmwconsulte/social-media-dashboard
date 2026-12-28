@@ -714,6 +714,7 @@ PUBLIC_HOME_PAGE = """<!doctype html>
     "Morada": "Address", "Enviar email": "Send email", "Ligar para +258 84 955 0202": "Call +258 84 955 0202",
 
     "Idioma / Language": "Language",
+    "Language / Idioma": "Language",
     "Português": "Portuguese",
     "Pesquisar na página Home...": "Search the homepage...",
     "Pesquisar conteúdos da página Home": "Search homepage content",
@@ -748,6 +749,7 @@ PUBLIC_HOME_PAGE = """<!doctype html>
     "3. Segurança e confidencialidade": "3. Security and confidentiality",
     "A PMW aplica controlos de acesso e medidas técnicas e organizacionais para proteger os dados e limitar o acesso a pessoas autorizadas. Não partilhe códigos de autenticação, palavras-passe ou tokens. Suspeitas de acesso indevido ou vulnerabilidades devem ser comunicadas à nossa equipa.": "PMW applies access controls and technical and organisational measures to protect data and restrict access to authorised personnel. Do not share authentication codes, passwords or tokens. Suspected unauthorised access or vulnerabilities should be reported to our team.",
     "Pode remover a ligação à plataforma e também revogar as permissões da aplicação nas definições de segurança e integrações da sua conta Meta. A revogação impede novos acessos através das permissões retiradas, mas não substitui um pedido de eliminação dos dados anteriormente guardados.": "You can disconnect the platform and revoke the application's permissions in your Meta account's security and integrations settings. Revocation prevents further access through the permissions withdrawn, but does not replace a request to delete data previously stored.",
+    "4. Desligar ou revogar o acesso": "4. Disconnect or revoke access",
     "5. Acesso, correcção e eliminação de dados": "5. Data access, correction and deletion",
     ", indicando a conta ou organização a que respeita. A equipa confirmará o pedido e tratará os dados de acordo com as obrigações legais aplicáveis.": ", identifying the relevant account or organisation. The team will confirm the request and process the data in accordance with applicable legal obligations.",
     "Comunique imediatamente qualquer suspeita de acesso não autorizado, exposição de dados ou falha de segurança através de": "Immediately report any suspected unauthorised access, data exposure or security incident through",
