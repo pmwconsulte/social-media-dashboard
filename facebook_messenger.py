@@ -415,37 +415,48 @@ def register_facebook_messenger(server):
             return redirect(url_for("login"))
         workspace_slug = (session.get("workspace_slug") or "").strip()
         english = request.values.get("lang", "pt").lower() == "en"
+        tr = lambda pt, en: en if english else pt
         requested_account = request.values.get("account", "").strip()
         conn = None
         try:
             account = _workspace_account(workspace_slug, requested_account)
             if not account:
-                return Response(
-                    "<h2>Facebook Messenger</h2><p>Não existe uma Página Facebook ligada neste workspace.</p><a href='/account'>Voltar</a>",
-                    status=200, mimetype="text/html",
+                empty_page = (
+                    "<!doctype html><html lang='en'><meta charset='utf-8'>"
+                    "<title>Facebook Messenger Inbox | PMW Dashboard</title>"
+                    "<h2>Facebook Messenger</h2>"
+                    "<p>No Facebook Page is connected to this workspace.</p>"
+                    "<a href='/account'>Back</a></html>"
+                    if english else
+                    "<!doctype html><html lang='pt'><meta charset='utf-8'>"
+                    "<title>Facebook Messenger | PMW Dashboard</title>"
+                    "<h2>Facebook Messenger</h2>"
+                    "<p>Não existe uma Página Facebook ligada neste workspace.</p>"
+                    "<a href='/account'>Voltar</a></html>"
                 )
+                return Response(empty_page, status=200, mimetype="text/html")
             account_id, page_id, page_name, encrypted_token, workspace_id = account
             csrf = session.setdefault("facebook_messenger_csrf", os.urandom(32).hex())
             if request.method == "POST":
                 expected = session.get("facebook_messenger_csrf", "")
                 received = request.form.get("csrf_token", "")
                 if not expected or not received or not hmac.compare_digest(expected, received):
-                    return Response("Pedido inválido ou expirado. Actualize a página.", status=400)
+                    return Response(tr("Pedido inválido ou expirado. Actualize a página.", "The request is invalid or has expired. Refresh the page."), status=400)
                 action = request.form.get("action", "")
                 if action == "subscribe":
                     if not has_permission(session.get("role"), "integrations.manage"):
-                        return Response("Permissão insuficiente para gerir a integração.", status=403)
+                        return Response(tr("Permissão insuficiente para gerir a integração.", "You do not have permission to manage this integration."), status=403)
                     result = _subscribe_page(account)
                     if result.get("success") is not True:
-                        raise RuntimeError("A Meta não confirmou a subscrição da Página ao webhook.")
+                        raise RuntimeError(tr("A Meta não confirmou a subscrição da Página ao webhook.", "Meta did not confirm the Page's webhook subscription."))
                     return redirect(url_for("facebook_messenger_inbox", account=str(account_id), message="Webhook da Página activado.", lang="en" if english else "pt"))
                 if action == "reply":
                     if not has_permission(session.get("role"), "messaging.reply"):
-                        return Response("Permissão insuficiente para responder a mensagens.", status=403)
+                        return Response(tr("Permissão insuficiente para responder a mensagens.", "You do not have permission to reply to messages."), status=403)
                     psid = "".join(ch for ch in (request.form.get("recipient") or "") if ch.isdigit())
                     message_text = (request.form.get("message") or "").strip()
                     if not psid or not message_text or len(message_text) > 2000:
-                        return Response("Indique um contacto e uma mensagem entre 1 e 2.000 caracteres.", status=400)
+                        return Response(tr("Indique um contacto e uma mensagem entre 1 e 2.000 caracteres.", "Enter a contact and a message between 1 and 2,000 characters."), status=400)
                     conn = get_connection()
                     try:
                         with conn.cursor() as cur:
@@ -458,12 +469,12 @@ def register_facebook_messenger(server):
                             """, (workspace_id, account_id, psid))
                             last_inbound = cur.fetchone()[0]
                         if not last_inbound or last_inbound < datetime.now(timezone.utc) - timedelta(hours=24):
-                            return Response("A janela de atendimento de 24 horas terminou. Não é possível enviar esta resposta livre.", status=400)
+                            return Response(tr("A janela de atendimento de 24 horas terminou. Não é possível enviar esta resposta livre.", "The 24-hour messaging window has expired. This free-form reply cannot be sent."), status=400)
                     finally:
                         conn.close()
                     _send_reply(account, psid, message_text)
                     return redirect(url_for("facebook_messenger_inbox", account=str(account_id), q=psid, message="Resposta enviada.", lang="en" if english else "pt"))
-                return Response("Acção desconhecida.", status=400)
+                return Response(tr("Acção desconhecida.", "Unknown action."), status=400)
 
             term = (request.args.get("q") or "").strip()[:120]
             conn = get_connection()
@@ -609,7 +620,7 @@ button{{border:0;border-radius:8px;padding:11px 16px;background:#2563eb;color:#f
             return Response(page, status=200, mimetype="text/html")
         except requests.RequestException as exc:
             print(f"[FACEBOOK MESSENGER API] {type(exc).__name__}.")
-            return Response("Não foi possível comunicar com a Meta. Confirme as permissões pages_messaging e pages_manage_metadata.", status=502)
+            return Response(tr("Não foi possível comunicar com a Meta. Confirme as permissões pages_messaging e pages_manage_metadata.", "Could not communicate with Meta. Check the pages_messaging and pages_manage_metadata permissions."), status=502)
         except Exception as exc:
             print(f"[FACEBOOK MESSENGER INBOX] {type(exc).__name__}.")
-            return Response("Não foi possível abrir a Inbox Facebook Messenger. Verifique a configuração e os logs.", status=500)
+            return Response(tr("Não foi possível abrir a Inbox Facebook Messenger. Verifique a configuração e os logs.", "Could not open the Facebook Messenger Inbox. Check the configuration and logs."), status=500)
