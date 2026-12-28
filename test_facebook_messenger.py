@@ -136,3 +136,30 @@ def test_messenger_inbox_keeps_english_after_enabling_page_webhook(monkeypatch):
     assert response.status_code == 302
     assert "lang=en" in response.headers["Location"]
     assert "Webhook" in response.headers["Location"]
+
+
+
+def test_messenger_missing_page_state_is_english(monkeypatch):
+    client, _ = inbox_client(monkeypatch)
+    monkeypatch.setattr(facebook_messenger, "_workspace_account", lambda workspace_slug, account_id=None: None)
+
+    response = client.get("/facebook/messenger/inbox?lang=en")
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "<html lang='en'>" in page
+    assert "No Facebook Page is connected to this workspace." in page
+    assert "Back" in page
+    assert "Não existe uma Página" not in page
+
+
+def test_messenger_csrf_error_is_english_when_requested(monkeypatch):
+    client, _ = inbox_client(monkeypatch)
+
+    response = client.post(
+        "/facebook/messenger/inbox?lang=en",
+        data={"account": "account-row-id", "lang": "en", "csrf_token": "invalid"},
+    )
+
+    assert response.status_code == 400
+    assert response.get_data(as_text=True) == "The request is invalid or has expired. Refresh the page."
