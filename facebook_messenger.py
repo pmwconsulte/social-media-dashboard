@@ -438,7 +438,7 @@ def register_facebook_messenger(server):
                     result = _subscribe_page(account)
                     if result.get("success") is not True:
                         raise RuntimeError("A Meta não confirmou a subscrição da Página ao webhook.")
-                    return redirect(url_for("facebook_messenger_inbox", account=str(account_id), message="Webhook da Página activado."))
+                    return redirect(url_for("facebook_messenger_inbox", account=str(account_id), message="Webhook da Página activado.", lang="en" if english else "pt"))
                 if action == "reply":
                     if not has_permission(session.get("role"), "messaging.reply"):
                         return Response("Permissão insuficiente para responder a mensagens.", status=403)
@@ -462,7 +462,7 @@ def register_facebook_messenger(server):
                     finally:
                         conn.close()
                     _send_reply(account, psid, message_text)
-                    return redirect(url_for("facebook_messenger_inbox", account=str(account_id), q=psid, message="Resposta enviada."))
+                    return redirect(url_for("facebook_messenger_inbox", account=str(account_id), q=psid, message="Resposta enviada.", lang="en" if english else "pt"))
                 return Response("Acção desconhecida.", status=400)
 
             term = (request.args.get("q") or "").strip()[:120]
