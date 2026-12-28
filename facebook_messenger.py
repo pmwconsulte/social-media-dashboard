@@ -567,6 +567,10 @@ button{{border:0;border-radius:8px;padding:11px 16px;background:#2563eb;color:#f
                     'Webhook da Página activado.': 'Page webhook enabled.',
                     'Resposta enviada.': 'Reply sent.',
                     'Mensagem enviada com sucesso.': 'Message sent successfully.',
+                    'Pedido inválido ou expirado. Actualize a página.': 'The request is invalid or has expired. Refresh the page.',
+                    'Permissão insuficiente para responder a mensagens.': 'You do not have permission to reply to messages.',
+                    'A janela de atendimento de 24 horas terminou. Não é possível enviar esta resposta livre.': 'The 24-hour messaging window has expired. This free-form reply cannot be sent.',
+                    'Acção desconhecida.': 'Unknown action.',
                 }
                 for source_text, translated_text in translations.items():
                     page = page.replace(source_text, translated_text)
@@ -596,10 +600,6 @@ button{{border:0;border-radius:8px;padding:11px 16px;background:#2563eb;color:#f
                 page = page.replace(
                     'placeholder="Pesquisar por PSID ou mensagem"',
                     'placeholder="Search by PSID or message" title="Find a conversation by sender ID or message text."'
-                )
-                page = page.replace(
-                    '<button type="submit">Activar this Page webhook</button>',
-                    '<button type="submit" title="Subscribe this connected Page to Messenger webhook events.">Enable this Page webhook</button>'
                 )
                 page = page.replace(
                     '<button type="submit">Enviar resposta</button>',
