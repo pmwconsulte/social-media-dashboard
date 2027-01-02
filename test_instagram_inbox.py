@@ -584,6 +584,7 @@ def test_facebook_instagram_link_lookup_requires_same_workspace_and_active_link(
     assert "ig.id=fil.instagram_social_account_id" in cursor.query
     assert "COALESCE(fb.is_active, TRUE)=TRUE" in cursor.query
     assert "COALESCE(ig.is_active, TRUE)=TRUE" in cursor.query
+    assert "LOWER(COALESCE(ig.connection_status,''))='linked'" in cursor.query
 
 
 def test_messenger_account_lookup_is_scoped_to_requested_workspace(monkeypatch):
