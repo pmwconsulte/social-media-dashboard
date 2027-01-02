@@ -2904,9 +2904,8 @@ def setup_auth(server: Flask):
                 elif normalized_platform == "facebook":
                     # O callback guarda o ID da Página no campo username.
                     synced = _sync_facebook_metrics(account_id, str(username), access_token)
-                    # A associação permite identificar a conta profissional,
-                    # mas não autoriza sincronizar Instagram se a conta estiver
-                    # desativada ou não estiver ligada neste workspace.
+                    # O helper só devolve uma associação Instagram ativa,
+                    # ligada e pertencente ao mesmo workspace.
                     link_conn = None
                     try:
                         link_conn = get_connection()
@@ -2914,37 +2913,12 @@ def setup_auth(server: Flask):
                             ig_link = _linked_instagram_for_facebook(
                                 link_cur, account_id
                             )
-                            ig_enabled = False
-                            if ig_link and ig_link[0] and ig_link[1]:
-                                link_cur.execute(
-                                    """SELECT COALESCE(ig.is_active, FALSE)
-                                       FROM social_accounts fb
-                                       JOIN social_accounts ig
-                                         ON ig.id=%s
-                                        AND ig.workspace_id=fb.workspace_id
-                                       JOIN workspaces w
-                                         ON w.id=fb.workspace_id
-                                       WHERE fb.id=%s
-                                         AND w.slug=%s
-                                         AND LOWER(ig.platform)='instagram'
-                                         AND LOWER(COALESCE(ig.connection_status, ''))='linked'
-                                       LIMIT 1""",
-                                    (ig_link[0], account_id, workspace_slug),
-                                )
-                                active_row = link_cur.fetchone()
-                                ig_enabled = bool(active_row and active_row[0])
-                        if ig_enabled:
+                        if ig_link and ig_link[0] and ig_link[1]:
                             _sync_instagram_metrics(
                                 ig_link[0], str(ig_link[1]), access_token,
                                 graph_host="graph.facebook.com",
                             )
-                        elif ig_link and ig_link[0] and ig_link[1]:
-                            print(
-                                f"[SOCIAL SYNC] Instagram associado identificado, "
-                                f"mas ignorado: integração desativada ou não ligada "
-                                f"no workspace={workspace_slug!r}."
-                            )
-                    finally:
+                                        finally:
                         if link_conn:
                             link_conn.close()
                 else:
