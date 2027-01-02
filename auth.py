@@ -2918,7 +2918,7 @@ def setup_auth(server: Flask):
                                 ig_link[0], str(ig_link[1]), access_token,
                                 graph_host="graph.facebook.com",
                             )
-                                        finally:
+                    finally:
                         if link_conn:
                             link_conn.close()
                 else:
