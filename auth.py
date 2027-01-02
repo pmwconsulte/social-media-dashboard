@@ -2927,7 +2927,7 @@ def setup_auth(server: Flask):
                                        WHERE fb.id=%s
                                          AND w.slug=%s
                                          AND LOWER(ig.platform)='instagram'
-                                         AND LOWER(COALESCE(ig.connection_status, ''))='connected'
+                                         AND LOWER(COALESCE(ig.connection_status, ''))='linked'
                                        LIMIT 1""",
                                     (ig_link[0], account_id, workspace_slug),
                                 )
