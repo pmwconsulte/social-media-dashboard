@@ -2904,8 +2904,8 @@ def setup_auth(server: Flask):
                 elif normalized_platform == "facebook":
                     # O callback guarda o ID da Página no campo username.
                     synced = _sync_facebook_metrics(account_id, str(username), access_token)
-                    # Sincronizar também a conta Instagram profissional associada,
-                    # mas sempre no seu próprio social_account_id.
+                    # O helper só devolve uma associação Instagram ativa,
+                    # ligada e pertencente ao mesmo workspace.
                     link_conn = None
                     try:
                         link_conn = get_connection()
@@ -2914,11 +2914,10 @@ def setup_auth(server: Flask):
                                 link_cur, account_id
                             )
                         if ig_link and ig_link[0] and ig_link[1]:
-                            ig_synced = _sync_instagram_metrics(
+                            _sync_instagram_metrics(
                                 ig_link[0], str(ig_link[1]), access_token,
                                 graph_host="graph.facebook.com",
                             )
-                            synced = bool(synced or ig_synced)
                     finally:
                         if link_conn:
                             link_conn.close()
